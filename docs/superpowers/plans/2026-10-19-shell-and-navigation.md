@@ -334,3 +334,18 @@ it('plays the transition sound once per flood, cut at 2.3 s', ...)      // sfxPl
 - [ ] **Step 3: Implement**; `Shell` renders `<Outlet />` through `useShownLocation()` (`<Routes location={shown}>` in `AppRoutes`), and the menu marks its navigations so they skip the flood.
 - [ ] **Step 4: Run** — `npm test -- --run`, `npx tsc -b`, `npm run lint`, `npm run build`, `npm run check:dist` → all pass; dev-server check: clicking Contact floods the screen with bubbles and water, the page changes out of sight, and the sound plays once.
 - [ ] **Step 5: Commit** — `git commit -am "feat(shell): bubble-flood page transition"`
+
+---
+
+## Deviations (recorded after the build, 2026-10-19)
+
+- `motion` is pinned to exactly `14.0.0` (the newest release at least two weeks old), not `npm i motion` latest.
+- `PILL_SPRING` is `{ stiffness: 123.5, damping: 18.06, mass: 1 }`, the exact conversion of the mockup's per-frame spring.
+- The pill uses plain spans written from Motion values (no `motion.span`) to keep the bundle small.
+- The menu's panes, rows and body use CSS transitions copied from the mockup (not `AnimatePresence` variants); Motion is
+  used only for the scrollbar ↔ map flight (`motion/mini` `animate`). Mockup classes `hidden`/`collapse` became
+  `mhide`/`mcollapse` (they clashed with Tailwind utilities).
+- `floodFrame` also returns `hides` (the water fully covers the window); `shellState.covered` follows `hides`, while the
+  swap still happens on the plan's `covered`.
+- Routes render the *shown* location; only the TopBar pill and the menu's close-on-route read the target
+  (`useTargetPathname`).

@@ -10,9 +10,10 @@ Read this first in a new chat. It records where the work stands as of **round 44
   motion reference (menu, cursor frames, page map); unbelievablycrap.com for the project grid.
 - **Fonts:** Fredoka (name/headings) + Nunito (body).
 - Performance rules for the real build: `docs/notes/performance-rules.md`.
-- **Status:** mockup finished (round 44). Real build started: Plan 1 of 8 (foundation + GitHub Pages deploy) is done on
-  branch `build/foundation` (Vite 8, React 19, TS, Tailwind 4, React Router 7 HashRouter, Vitest 4, oxlint; Node 22.13+).
-  `npm run dev` → http://localhost:5173/webfolio/. The section-by-section port follows the roadmap at the end of
+- **Status:** mockup finished (round 44). Real build: Plan 1 (foundation) merged into local `main`; Plan 2 (shell &
+  navigation: jelly nav pill, menu + page map, framed cursor, Aero scrollbar, bubble-flood page transition with sound,
+  keyboard stops, section glides) done on local branch `build/shell`. Nothing is pushed to GitHub (owner's rule).
+  `npm run dev` → http://localhost:5173/webfolio/. Next: Plan 3 (Hero), per the roadmap in
   `docs/superpowers/plans/2026-10-18-foundation-and-deploy.md`.
 
 ## Owner's details (already in the mockup)
@@ -111,7 +112,18 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - `html.sbar-morph` hides the scrollbar with opacity (not `hidden`) so the menu flight can read its rect.
 - When the project view lands (Plan 7), the scrollbar's scroll source (docH, sy, scrollTo) must become pluggable so it tracks the
   project view's own scroll, like the mockup's `pfScrolling`.
-- Task 7: feed scroll/keyboard the *shown* location, ignore keys while `covered`, `cancelGlide()` at the swap.
+
+## Carry into Plan 3 (Hero), from the Plan 2 final review
+- Hero frame tasks return early when `pageHidden()` (covered || menuCovering); read `isCalm()` in tasks, `useCalm()` only for render;
+  run only while the hero is on screen.
+- The shared loop never idles (the Scrollbar task is always on): consider an `active()` gate / skip unchanged scrollbar draws
+  before adding more always-on work.
+- The hero section keeps `id="hero"` registered with `layout` (keyboard stops, nudge, menu jump and page map read it).
+- Reuse the `wipeBubble` sprite recipe in `src/shell/wipe.ts` for canvas bubbles (DPR ≤ 1.5).
+- JS is ~109 kB gzip after Plan 2 (mostly Motion): lazy-load heavy hero assets.
+- Open small edges: menu opened mid-flood picks against the shown page; `aria-current` follows the shown page while the pill
+  follows the target for ~0.4 s; "Projects" from `/projects/:slug` only glides the map (revisit in Plan 7);
+  touch-swipe under the open menu isn't locked (mockup same).
 
 ## Gotchas found along the way
 - SVG ids `gooA`/`gooB` belong to the player-button filters; the close-bubble split uses `blobA`/`blobB` + `blobGoo`.
@@ -132,6 +144,7 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Map fills are always "everything above a line" (`fillLine`), which is what lets the knob and the green move as one.
 
 ## Round log (newest first, one line each)
+- Plan 2 (build): shell & navigation on `build/shell` — 163 tests; Motion 14.0.0; every task reviewed + final review.
 - 44: ribbons follow scroll again (0.3×) but freeze in Say hi; project close = resized fly frame (no squash/re-crop); About replaced
   with the token → attention → network → answer-cards build-up (640vh, was 220vh with placeholder paragraphs).
 - 43: hero bubbles rise 0.6–1.3 (was 0.35–0.9), sizes 34 + rand^1.25·180 px (was 26 + rand²·210, mostly small); ribbons no longer
