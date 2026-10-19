@@ -2,6 +2,8 @@
  * Reduced-motion ("calm") state. Starts from `prefers-reduced-motion: reduce`,
  * follows it if the system setting changes, and the M key toggles a preview.
  * Reflected as class `calm` on <html> so CSS can react before React renders.
+ * `data-calm-ready` on <html> marks that JS has taken over: from then on the
+ * class alone decides, and the CSS media-query fallback stops applying.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -68,6 +70,7 @@ export function initCalm(): void {
   initialised = true;
   mq = typeof window.matchMedia === 'function' ? window.matchMedia(QUERY) : undefined;
   setCalm(mq?.matches ?? false);
+  document.documentElement.setAttribute('data-calm-ready', '');
   if (mq) watch(mq);
   window.addEventListener('keydown', onKey);
 }
@@ -81,4 +84,5 @@ export function __resetForTests(): void {
   calm = false;
   subs.clear();
   document.documentElement.classList.remove('calm');
+  document.documentElement.removeAttribute('data-calm-ready');
 }

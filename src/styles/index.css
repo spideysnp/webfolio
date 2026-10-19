@@ -26,20 +26,25 @@ html::-webkit-scrollbar {
   display: none;
 }
 
-/* Calm (reduced motion): the M-key preview and the system setting both stop CSS motion. */
+/* Calm (reduced motion): once initCalm() has run, html.calm alone decides (so M can preview motion). */
 html.calm *,
 html.calm *::before,
 html.calm *::after {
   animation-duration: 0s !important;
+  animation-delay: 0s !important;
   transition-duration: 0s !important;
+  transition-delay: 0s !important;
   scroll-behavior: auto !important;
 }
+/* Before JS runs (no data-calm-ready yet), follow the system setting directly. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html:not([data-calm-ready]) *,
+  html:not([data-calm-ready]) *::before,
+  html:not([data-calm-ready]) *::after {
     animation-duration: 0s !important;
+    animation-delay: 0s !important;
     transition-duration: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }

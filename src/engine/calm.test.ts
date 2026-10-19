@@ -27,6 +27,16 @@ describe('calm mode', () => {
     expect(document.documentElement.classList.contains('calm')).toBe(true);
   });
 
+  it('initCalm sets data-calm-ready on <html>, and reset removes it', () => {
+    const html = document.documentElement;
+    expect(html.hasAttribute('data-calm-ready')).toBe(false);
+    stubReducedMotion(false);
+    initCalm();
+    expect(html.hasAttribute('data-calm-ready')).toBe(true);
+    __resetForTests();
+    expect(html.hasAttribute('data-calm-ready')).toBe(false);
+  });
+
   it('M toggles calm', () => {
     stubReducedMotion(false);
     initCalm();
