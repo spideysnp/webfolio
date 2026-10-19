@@ -71,4 +71,54 @@ html.has-cursor * {
       inset 0 -8px 14px rgba(120, 200, 255, 0.25);
     backdrop-filter: blur(12px) saturate(1.3);
   }
+
+  /* Aero scrollbar: it fills with green as you go down; the knob is the pipeline knob stood upright. */
+  #sbar {
+    position: fixed;
+    top: 12px;
+    bottom: 12px;
+    right: 6px;
+    width: 12px;
+    z-index: 55;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.55), rgba(200, 235, 255, 0.35));
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow: inset 0 1px 4px rgba(0, 60, 120, 0.25);
+    backdrop-filter: blur(6px);
+  }
+  #sfill {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: 1px;
+    height: 0;
+    border-radius: 999px;
+    pointer-events: none;
+    background: linear-gradient(90deg, #d2f7b4 0%, #7bd847 48%, #45b417 52%, #86e156 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+  #sthumb {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 60px;
+    border-radius: 5px;
+    border: 1px solid #7f8c9a;
+    box-shadow: 0 1px 2px rgba(30, 50, 80, 0.4);
+    background:
+      linear-gradient(90deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 55%),
+      linear-gradient(180deg, #3aa910 0, #6fd23c 4px, #e6ebf0 5.5px, #ffffff 50%, #e6ebf0 calc(100% - 5.5px), #6fd23c calc(100% - 4px), #3aa910 100%);
+    transition: box-shadow 0.2s;
+  }
+  #sbar.held #sthumb {
+    box-shadow:
+      0 0 0 2px rgba(255, 255, 255, 0.95),
+      0 0 12px 4px rgba(120, 225, 80, 0.85),
+      0 1px 2px rgba(30, 50, 80, 0.4);
+  }
+  /* Hidden during the menu's scrollbar <-> page-map flight. */
+  html.sbar-morph #sbar {
+    opacity: 0;
+  }
 }

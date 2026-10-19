@@ -6,6 +6,8 @@ import Projects from './pages/Projects';
 import CalmBadge from './shell/CalmBadge';
 import { startKeyboard } from './shell/keyboard';
 import { cancelGlide, startScroll } from './shell/scroll';
+import Scrollbar from './shell/Scrollbar';
+import { PAGE_CONTENT_ID } from './shell/scrollbarModel';
 import TopBar from './shell/TopBar';
 
 function Shell() {
@@ -32,7 +34,10 @@ function Shell() {
   return (
     <>
       <TopBar />
-      <Outlet />
+      <div id={PAGE_CONTENT_ID}>
+        <Outlet />
+      </div>
+      <Scrollbar />
       <CalmBadge />
     </>
   );
