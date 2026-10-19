@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import Contact from './pages/Contact';
 import Home from './pages/Home';
 import Projects from './pages/Projects';
+import CalmBadge from './shell/CalmBadge';
 import TopBar from './shell/TopBar';
 
 function Shell() {
@@ -15,6 +16,7 @@ function Shell() {
     <>
       <TopBar />
       <Outlet />
+      <CalmBadge />
     </>
   );
 }

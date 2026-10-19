@@ -3,6 +3,7 @@ import {
   enterProgressOf,
   inViewOf,
   layout,
+  onLayoutChange,
   onResize,
   pinProgressOf,
   register,
@@ -53,7 +54,7 @@ afterEach(() => {
 
 describe('layout store', () => {
   it('exposes its methods on the layout object', () => {
-    for (const k of ['measure', 'register', 'box', 'pinProgress', 'enterProgress', 'inView', 'onResize'] as const)
+    for (const k of ['measure', 'register', 'box', 'pinProgress', 'enterProgress', 'inView', 'onResize', 'onLayoutChange'] as const)
       expect(typeof layout[k]).toBe('function');
   });
 
@@ -118,5 +119,47 @@ describe('onResize', () => {
     vi.advanceTimersByTime(200); // frame never ran (e.g. background tab)
     runFrames();
     expect(calls).toEqual([false]);
+  });
+});
+
+describe('onLayoutChange', () => {
+  it('onLayoutChange fires once on the next frame after the body observer re-measures', () => {
+    let observed: ResizeObserverCallback | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: ResizeObserverCallback) {
+          observed = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    __resetForTests();
+    const cb = vi.fn();
+    const off = onLayoutChange(cb);
+    register('hero', document.createElement('section'));
+    observed!([], {} as ResizeObserver);
+    observed!([], {} as ResizeObserver);
+    expect(cb).not.toHaveBeenCalled(); // not synchronously
+    runFrames();
+    expect(cb).toHaveBeenCalledTimes(1); // two re-measures in one frame → one call
+    runFrames();
+    expect(cb).toHaveBeenCalledTimes(1);
+    off();
+    observed!([], {} as ResizeObserver);
+    runFrames();
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it('onLayoutChange fires after the resize settle', () => {
+    const cb = vi.fn();
+    onLayoutChange(cb);
+    window.dispatchEvent(new Event('resize'));
+    runFrames(); // live resize frame only
+    expect(cb).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(200);
+    runFrames();
+    expect(cb).toHaveBeenCalledTimes(1);
   });
 });

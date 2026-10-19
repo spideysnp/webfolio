@@ -30,6 +30,7 @@ export function inViewOf(box: SectionBox, sy: number, vh: number, margin = 0): b
 const elements = new Map<string, HTMLElement>();
 const boxes = new Map<string, SectionBox>();
 const resizeSubs = new Set<(live: boolean) => void>();
+const changeSubs = new Set<() => void>();
 
 const RESIZE_SETTLE_MS = 200;
 let liveFrame = 0;
@@ -37,6 +38,8 @@ let liveFramePending = false;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let listening = false;
 let bodyObserver: ResizeObserver | undefined;
+let changeFrame = 0;
+let changeFramePending = false;
 
 /** Document-relative top, summed up the offsetParent chain. */
 function docTop(el: HTMLElement): number {
@@ -55,6 +58,16 @@ export function measure(): void {
   layout.vh = window.innerHeight;
   layout.docH = document.documentElement.scrollHeight;
   for (const [id, el] of elements) measureOne(id, el);
+}
+
+/** Coalesce layout-change notifications into one call on the next frame. */
+function scheduleChange() {
+  if (changeFramePending || changeSubs.size === 0) return;
+  changeFramePending = true;
+  changeFrame = requestAnimationFrame(() => {
+    changeFramePending = false;
+    for (const cb of [...changeSubs]) cb();
+  });
 }
 
 function emit(live: boolean) {
@@ -77,6 +90,7 @@ function handleResize() {
     if (liveFramePending) cancelAnimationFrame(liveFrame);
     liveFramePending = false;
     emit(false);
+    scheduleChange();
   }, RESIZE_SETTLE_MS);
 }
 
@@ -86,7 +100,10 @@ function listen() {
   window.addEventListener('resize', handleResize, { passive: true });
   // Sections can change height without a window resize (font swap, images loading).
   if (typeof ResizeObserver === 'function') {
-    bodyObserver = new ResizeObserver(() => measure());
+    bodyObserver = new ResizeObserver(() => {
+      measure();
+      scheduleChange();
+    });
     bodyObserver.observe(document.body);
   }
   measure();
@@ -125,6 +142,15 @@ export function onResize(cb: (live: boolean) => void): () => void {
   };
 }
 
+/** `cb()` once on the next frame after the body observer re-measures, and after the 200 ms resize settle. */
+export function onLayoutChange(cb: () => void): () => void {
+  listen();
+  changeSubs.add(cb);
+  return () => {
+    changeSubs.delete(cb);
+  };
+}
+
 /** The store: cached viewport values (sy is written each frame by the loop) plus its methods. */
 export const layout = {
   sy: 0,
@@ -138,6 +164,7 @@ export const layout = {
   enterProgress,
   inView,
   onResize,
+  onLayoutChange,
 };
 
 /** Test hook: drop all registrations, listeners and pending timers. */
@@ -150,6 +177,9 @@ export function __resetForTests(): void {
   liveFramePending = false;
   clearTimeout(settleTimer);
   settleTimer = undefined;
+  if (changeFramePending) cancelAnimationFrame(changeFrame);
+  changeFramePending = false;
+  changeSubs.clear();
   elements.clear();
   boxes.clear();
   resizeSubs.clear();

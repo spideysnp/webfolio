@@ -1,4 +1,4 @@
-import { __resetForTests, POPS, SFX_GAIN, TRANSITION_SOUND, popSfx, sfxPlay, soundUrl } from './sfx';
+import { __resetForTests, armSfx, POPS, SFX_GAIN, TRANSITION_SOUND, popSfx, sfxPlay, soundUrl } from './sfx';
 
 /** A fake Web Audio graph that records what was played and how. */
 function installFakeAudio(opts: { state?: AudioContextState; duration?: number } = {}) {
@@ -169,5 +169,46 @@ describe('popSfx', () => {
     vi.stubGlobal('AudioContext', undefined);
     vi.stubGlobal('webkitAudioContext', undefined);
     expect(() => popSfx()).not.toThrow();
+  });
+});
+
+describe('armSfx', () => {
+  it('armSfx preloads every sound on the first pointerdown, once', async () => {
+    const audio = installFakeAudio({ state: 'suspended' });
+    armSfx();
+    armSfx(); // idempotent
+    expect(audio.fetchMock).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('pointerdown'));
+    await flush();
+    const names = [...POPS, TRANSITION_SOUND.name];
+    expect(audio.fetchMock).toHaveBeenCalledTimes(4);
+    for (const n of names) expect(audio.fetchMock).toHaveBeenCalledWith(soundUrl(n));
+    expect(audio.decodeAudioData).toHaveBeenCalledTimes(4);
+    expect(audio.resume).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('pointerdown'));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    await flush();
+    expect(audio.fetchMock).toHaveBeenCalledTimes(4);
+    expect(audio.resume).toHaveBeenCalledTimes(1);
+    expect(audio.played).toEqual([]); // preloading plays nothing
+  });
+
+  it('arms on the first keydown too, and a later play reuses the preloaded buffer', async () => {
+    const audio = installFakeAudio();
+    armSfx();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    await flush();
+    expect(audio.fetchMock).toHaveBeenCalledTimes(4);
+    sfxPlay(POPS[0]);
+    await flush();
+    expect(audio.fetchMock).toHaveBeenCalledTimes(4);
+    expect(audio.played).toEqual([POPS[0]]);
+  });
+
+  it('does not throw without audio', () => {
+    vi.stubGlobal('AudioContext', undefined);
+    vi.stubGlobal('webkitAudioContext', undefined);
+    armSfx();
+    expect(() => window.dispatchEvent(new Event('pointerdown'))).not.toThrow();
   });
 });

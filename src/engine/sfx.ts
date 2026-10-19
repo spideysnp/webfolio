@@ -16,6 +16,8 @@ type AudioCtor = typeof AudioContext;
 let ctx: AudioContext | undefined;
 const buffers = new Map<string, Promise<AudioBuffer>>();
 let lastPop = -1;
+let armed = false;
+const ARM_EVENTS = ['pointerdown', 'keydown'] as const;
 
 function audio(): AudioContext {
   if (ctx) return ctx;
@@ -78,8 +80,32 @@ export function popSfx(rand: () => number = Math.random): void {
   sfxPlay(POPS[i]);
 }
 
-/** Test hook: drop the context, the decoded buffers and the pop history. */
+function onFirstGesture() {
+  for (const type of ARM_EVENTS) window.removeEventListener(type, onFirstGesture, true);
+  try {
+    const ac = audio();
+    ac.resume().catch(() => {});
+    for (const name of [...POPS, TRANSITION_SOUND.name]) load(ac, name).catch(() => {});
+  } catch {
+    // No Web Audio: the sounds stay silent.
+  }
+}
+
+/**
+ * Idempotent. On the first pointerdown or keydown (a user gesture, so the
+ * browser allows audio) resume the context and pre-load every sound, so the
+ * first real play has no fetch delay.
+ */
+export function armSfx(): void {
+  if (armed) return;
+  armed = true;
+  for (const type of ARM_EVENTS) window.addEventListener(type, onFirstGesture, { capture: true, passive: true });
+}
+
+/** Test hook: drop the context, the decoded buffers, the pop history and the arming listeners. */
 export function __resetForTests(): void {
+  for (const type of ARM_EVENTS) window.removeEventListener(type, onFirstGesture, true);
+  armed = false;
   ctx = undefined;
   buffers.clear();
   lastPop = -1;

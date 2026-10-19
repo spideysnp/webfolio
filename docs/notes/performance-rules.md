@@ -32,7 +32,7 @@ The first second after load can dip while fonts and images arrive. That is warm-
 
 - Sizes and positions are measured once, then again after a resize, and reused every frame.
 - Each frame reads first, then writes: scroll position and the few live rects are read up front, styles are written after.
-- Resize is debounced (150 ms after resizing stops).
+- Resize: live re-size every frame while resizing, full rebuild 200 ms after it stops.
 - A section's animation only runs while that section is on screen. Heavy sections (pipeline, wall, Say hi)
   build themselves only when they come within one screen of view.
 - Styles are only written when the value actually changed.

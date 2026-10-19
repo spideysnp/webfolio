@@ -7,6 +7,11 @@ const tick = () => {
   frames = [];
   for (const f of due) f(performance.now());
 };
+const tickAt = (t: number) => {
+  const due = frames;
+  frames = [];
+  for (const f of due) f(t);
+};
 
 beforeEach(() => {
   frames = [];
@@ -74,5 +79,36 @@ describe('frame loop', () => {
     expect(write).toHaveBeenCalledTimes(2);
     expect(err).toHaveBeenCalled();
     err.mockRestore();
+  });
+
+  it('passes dt to write, 16.7 on the first frame', () => {
+    const dts: number[] = [];
+    const ts: number[] = [];
+    addFrameTask({ write: (t, dt) => { ts.push(t); dts.push(dt); } });
+    tickAt(1000);
+    tickAt(1033);
+    expect(ts).toEqual([1000, 1033]);
+    expect(dts[0]).toBeCloseTo(16.7);
+    expect(dts[1]).toBeCloseTo(33);
+  });
+
+  it('clamps dt to 100 after a stall', () => {
+    const dts: number[] = [];
+    addFrameTask({ write: (_t, dt) => dts.push(dt) });
+    tickAt(1000);
+    tickAt(5000);
+    expect(dts[1]).toBe(100);
+  });
+
+  it('clamps a backwards clock to 0 and restarts at 16.7 after the loop stops', () => {
+    const dts: number[] = [];
+    const off = addFrameTask({ write: (_t, dt) => dts.push(dt) });
+    tickAt(1000);
+    tickAt(990);
+    off();
+    addFrameTask({ write: (_t, dt) => dts.push(dt) });
+    tickAt(9000);
+    expect(dts[1]).toBe(0);
+    expect(dts[2]).toBeCloseTo(16.7);
   });
 });

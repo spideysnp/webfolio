@@ -18,6 +18,38 @@
   --font-body: "Nunito", "Segoe UI", "Frutiger", "Myriad Pro", system-ui, sans-serif;
 }
 
+/* The Aero scrollbar replaces the native one. */
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+
+/* Calm (reduced motion): the M-key preview and the system setting both stop CSS motion. */
+html.calm *,
+html.calm *::before,
+html.calm *::after {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The framed cursor hides the native one while it is active. */
+html.has-cursor,
+html.has-cursor * {
+  cursor: none;
+}
+
 @layer base {
   body {
     font-family: var(--font-body);
