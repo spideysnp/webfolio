@@ -49,6 +49,7 @@ const HOME_WAIT_FRAMES = 60;
 
 const easeInOutQuad = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
 const vh = () => layout.vh || window.innerHeight;
+const SCROLL_KEYS = new Set([' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export default function Menu() {
@@ -78,6 +79,8 @@ export default function Menu() {
   /** The page the map was last drawn for. */
   const mapPage = useRef(page);
   const busy = useRef(false);
+  /** The next route change is the menu's own (not a reason to close it). */
+  const menuNav = useRef(false);
   const timers = useRef<{ cover?: ReturnType<typeof setTimeout>; close?: ReturnType<typeof setTimeout> }>({});
   const tasks = useRef<{ glide?: () => void; wait?: () => void }>({});
 
@@ -118,10 +121,13 @@ export default function Menu() {
     return { menu, col, map, you, segs: segEls(), geo: geo.current, page: pageRef.current };
   };
 
+  // Cleared in place (never replaced), so the unmount cleanup always sees the live tasks.
   const stopTasks = () => {
-    tasks.current.glide?.();
-    tasks.current.wait?.();
-    tasks.current = {};
+    const k = tasks.current;
+    k.glide?.();
+    k.wait?.();
+    k.glide = undefined;
+    k.wait = undefined;
   };
 
   // ------------------------------------------------------------ open / close
@@ -148,7 +154,8 @@ export default function Menu() {
     if (p) morphOpen(p);
   };
 
-  const closeMenu = () => {
+  /** Close; `instant` skips the flight back (a route change the menu didn't make). */
+  const closeMenu = (instant = false) => {
     if (!getShell().menuOpen) return;
     clearTimeout(timers.current.cover);
     clearTimeout(timers.current.close);
@@ -158,15 +165,15 @@ export default function Menu() {
     if (mapPage.current !== pageRef.current) buildMap(pageRef.current);
     setShell({ menuOpen: false, menuCovering: false });
     const p = parts();
-    if (p) morphClose(p, () => getShell().menuOpen);
+    if (p) morphClose(p, () => getShell().menuOpen, instant);
     // Focus goes back to the button unless it already moved somewhere outside the panel.
     const a = document.activeElement;
     if (!a || a === document.body || menuRef.current?.contains(a)) btnRef.current?.focus({ preventScroll: true });
   };
 
   /** The knob and the end of the green glide together as one bar to where you're going, then the menu closes. */
-  const glideMapThenClose = (pg: string) => {
-    const v = valuesFor(pg);
+  const glideMapThenClose = (pg: string, target?: MapValues) => {
+    const v = target ?? valuesFor(pg);
     const you = youRef.current;
     const segs = segEls();
     const y0 = (you && parseFloat(you.style.top)) || v.youY;
@@ -180,7 +187,7 @@ export default function Menu() {
       applyMap(v, pg);
       segs.forEach((s) => (s.style.transition = ''));
       if (isCalm()) closeMenu();
-      else timers.current.close = setTimeout(closeMenu, CLOSE_AFTER_GLIDE_MS);
+      else timers.current.close = setTimeout(() => closeMenu(), CLOSE_AFTER_GLIDE_MS);
     };
     if (isCalm() || (Math.abs(v.youY - y0) < 1 && Math.abs(f1 - f0) < 1)) return done();
     let elapsed = 0;
@@ -215,12 +222,16 @@ export default function Menu() {
     const go = MENU_ITEMS[i].go;
     const from = pageRef.current;
     if (go.startsWith('/')) {
-      // The panes already cover the screen: no flood.
-      if (from !== go) {
-        setShell({ skipNextFlood: true });
-        navRef.current(go);
+      if (from === go) {
+        glideMapThenClose(go);
+        return;
       }
-      glideMapThenClose(go);
+      // The panes already cover the screen: no flood. The new page opens at its top, so that's where
+      // the map glides (the layout store still holds the old page's scroll and height).
+      menuNav.current = true;
+      setShell({ skipNextFlood: true });
+      navRef.current(go);
+      glideMapThenClose(go, mapValues(go, geo.current, homeH(), 0, vh(), vh()));
       return;
     }
     // A Home section: jump there instantly behind the panes.
@@ -233,6 +244,7 @@ export default function Menu() {
     };
     if (from === '/') jump();
     else {
+      menuNav.current = true;
       setShell({ skipNextFlood: true });
       navRef.current('/');
       whenMeasured(go, jump);
@@ -255,6 +267,14 @@ export default function Menu() {
       if (e.key === 'Escape') {
         e.preventDefault();
         closeMenu();
+        return;
+      }
+      if (SCROLL_KEYS.has(e.key)) {
+        // The page underneath stays put; Space still presses a focused button, and form fields keep their keys.
+        const t = e.target;
+        const field = t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+        const pressing = e.key === ' ' && t instanceof HTMLButtonElement;
+        if (!field && !pressing) e.preventDefault();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -288,16 +308,54 @@ export default function Menu() {
   }, []);
 
   // Line the preview up with its map segment.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const seg = segRefs.current[prev], side = sideRef.current, pv = prevRef.current;
+  const placePrev = (i: number) => {
+    const seg = segRefs.current[i], side = sideRef.current, pv = prevRef.current;
     if (!seg || !side || !pv) return;
     const sr = seg.getBoundingClientRect(), s = side.getBoundingClientRect();
     pv.style.top = `${sr.top + sr.height / 2 - s.top - pv.offsetHeight / 2}px`;
+  };
+  useLayoutEffect(() => {
+    if (open) placePrev(prev);
   }, [open, prev]);
+
+  // While open, a resize or a re-measure redraws the map (not mid-glide: the glide lands on its own values).
+  const relayoutRef = useRef(() => {});
+  useLayoutEffect(() => {
+    relayoutRef.current = () => {
+      if (!getShell().menuOpen || busy.current) return;
+      buildMap(pageRef.current);
+      placePrev(prev);
+    };
+  });
+  useEffect(() => {
+    if (!open) return;
+    const redraw = () => relayoutRef.current();
+    const offResize = layout.onResize(redraw);
+    const offChange = layout.onLayoutChange(redraw);
+    return () => {
+      offResize();
+      offChange();
+    };
+  }, [open]);
+
+  // A route change the menu didn't make (browser Back, say) closes it at once, without the flight.
+  const closeRef = useRef(closeMenu);
+  useLayoutEffect(() => {
+    closeRef.current = closeMenu;
+  });
+  const firstPath = useRef(true);
+  useEffect(() => {
+    if (firstPath.current) {
+      firstPath.current = false;
+      return;
+    }
+    if (menuNav.current) menuNav.current = false;
+    else if (getShell().menuOpen) closeRef.current(true);
+  }, [pathname]);
 
   // Unmount: nothing left running, the scrollbar back, the flags down.
   useEffect(() => {
+    // Both objects are only ever mutated in place, so these are the live ones at unmount.
     const t = timers.current, k = tasks.current;
     return () => {
       clearTimeout(t.cover);

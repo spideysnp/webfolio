@@ -1,12 +1,29 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { setCalm } from '../engine/calm';
 import { layout } from '../engine/layout';
 import Menu from './Menu';
-import { getShell } from './shellState';
+import { getShell, setShell } from './shellState';
 
 function LocationProbe() {
-  return <div data-testid="loc">{useLocation().pathname}</div>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <div data-testid="loc">{useLocation().pathname}</div>
+      {/* A route change not made from the menu (browser Back, a link elsewhere). */}
+      <button type="button" data-testid="elsewhere" onClick={() => navigate('/projects')} />
+    </>
+  );
+}
+
+/** Give jsdom a scrolled page: a window, a document height and a map bar height. */
+function stubPage({ sy, docH, vh = 800, mapH = 600 }: { sy: number; docH: number; vh?: number; mapH?: number }) {
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(vh);
+  vi.spyOn(window, 'scrollY', 'get').mockReturnValue(sy);
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(docH);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('mmap') ? mapH : 0;
+  });
 }
 
 const renderAt = (path: string) =>
@@ -158,4 +175,75 @@ it('in calm mode it opens and closes without the staged delays', () => {
   expect(getShell().menuCovering).toBe(false);
   expect(panel().querySelector('.mmapcol')).not.toHaveClass('show');
   expect(document.activeElement).toBe(menuButton());
+});
+
+it('a page item glides the map to the new page at its top, not the old page\'s scroll', () => {
+  stubPage({ sy: 5888, docH: 8160 }); // Home, 80% down
+  renderAt('/');
+  fireEvent.click(menuButton());
+  const read = panel().querySelector('.mread')!;
+  expect(read.textContent).toBe('80% READ');
+  fireEvent.click(item('Contact'));
+  expect(read.textContent).toBe('0% READ');
+  act(() => vi.advanceTimersByTime(1000));
+  expect(getShell().menuOpen).toBe(false);
+  const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
+  const you = panel().querySelector<HTMLElement>('.mmap .you')!;
+  expect(parseFloat(you.style.top)).toBeCloseTo(Math.max(15, parseFloat(segs[5].style.top)));
+  expect(read.textContent).toBe('0% READ');
+});
+
+it('unmounting mid-glide leaves nothing running', () => {
+  stubPage({ sy: 0, docH: 8160 });
+  fakeSection('pipeline', 2560, 3200);
+  const view = renderAt('/');
+  fireEvent.click(menuButton());
+  fireEvent.click(item('Pipeline'));
+  act(() => vi.advanceTimersByTime(100)); // the glide is under way
+  view.unmount();
+  expect(getShell().menuOpen).toBe(false);
+  // If the glide or its close were still pending, they would close this "menu" again.
+  setShell({ menuOpen: true });
+  act(() => vi.advanceTimersByTime(2000));
+  expect(getShell().menuOpen).toBe(true);
+});
+
+it('redraws the map while open when the window resizes', () => {
+  let mapH = 600;
+  stubPage({ sy: 0, docH: 8160 });
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('mmap') ? mapH : 0;
+  });
+  renderAt('/');
+  fireEvent.click(menuButton());
+  const last = () => panel().querySelectorAll<HTMLElement>('.mmap .mseg')[5];
+  expect(parseFloat(last().style.top) + parseFloat(last().style.height)).toBeCloseTo(600);
+  mapH = 400;
+  fireEvent(window, new Event('resize'));
+  act(() => vi.advanceTimersByTime(300));
+  expect(parseFloat(last().style.top) + parseFloat(last().style.height)).toBeCloseTo(400);
+});
+
+it('a route change not made from the menu closes it', () => {
+  renderAt('/');
+  fireEvent.click(menuButton());
+  expect(getShell().menuOpen).toBe(true);
+  fireEvent.click(screen.getByTestId('elsewhere'));
+  expect(loc()).toBe('/projects');
+  expect(getShell().menuOpen).toBe(false);
+  expect(menuButton()).toHaveAttribute('aria-expanded', 'false');
+  expect(panel().querySelector('.mmapcol')).not.toHaveClass('show');
+});
+
+it('while open, scroll keys do not scroll the page underneath', () => {
+  renderAt('/');
+  for (const key of [' ', 'PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp']) {
+    expect(fireEvent.keyDown(document.body, { key })).toBe(true); // closed: untouched
+  }
+  fireEvent.click(menuButton());
+  for (const key of [' ', 'PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']) {
+    expect(fireEvent.keyDown(item('About'), { key })).toBe(false);
+  }
+  // Space on the close button still presses it.
+  expect(fireEvent.keyDown(menuButton(), { key: ' ' })).toBe(true);
 });

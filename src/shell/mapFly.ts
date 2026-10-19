@@ -204,12 +204,12 @@ export function morphOpen(p: FlyParts): void {
   fly(p, from, mapRects(p), 40, 760, true, () => map.classList.remove('mhide'));
 }
 
-/** Closing: the map flies back into the scrollbar, or (Projects) squeezes away. `isOpen` guards a reopen meanwhile. */
-export function morphClose(p: FlyParts, isOpen: () => boolean): void {
+/** Closing: the map flies back into the scrollbar, or (Projects) squeezes away; `instant` just hides it. `isOpen` guards a reopen meanwhile. */
+export function morphClose(p: FlyParts, isOpen: () => boolean, instant = false): void {
   cancelFly();
   const { col, map } = p;
   col.style.transitionDelay = '';
-  if (isCalm() || !canAnimate()) {
+  if (instant || isCalm() || !canAnimate()) {
     root().classList.remove('sbar-morph');
     map.classList.remove('mhide', 'mcollapse');
     hideCol(col);
