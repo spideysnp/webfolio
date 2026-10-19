@@ -25,9 +25,15 @@ it('/projects shows the grid of 12 tiles linking to their slugs', () => {
   expect(screen.getByRole('link', { name: /Game Stats API/ })).toHaveAttribute('href', '/projects/game-stats-api');
 });
 
-it('/projects/not-a-project falls back to the grid', () => {
+it('/projects/not-a-project redirects to the grid', () => {
   renderAt('/projects/not-a-project');
   expect(tiles()).toHaveLength(12);
+  expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
+});
+
+it('a tile name separates the project name from its tags', () => {
+  renderAt('/projects');
+  expect(screen.getByRole('link', { name: /^Game Stats API,\s*FastAPI · Redis$/ })).toBeInTheDocument();
 });
 
 it('an unknown route redirects to Home', () => {

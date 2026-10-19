@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { mediaUrl, projectBySlug, projects, type Project } from '../content/projects';
 
 function Tile({ p }: { p: Project }) {
@@ -12,6 +12,7 @@ function Tile({ p }: { p: Project }) {
       >
         <span className="glass absolute inset-x-3 bottom-3 rounded-2xl px-4 py-2 text-left">
           <span className="font-display block text-lg font-semibold text-ink">{p.name}</span>
+          <span className="sr-only">, </span>
           <span className="block text-sm text-ink/75">{p.tags}</span>
         </span>
       </Link>
@@ -45,10 +46,11 @@ function Detail({ p }: { p: Project }) {
   );
 }
 
-/** `/projects` shows the grid; `/projects/:slug` the project, or the grid when the slug is unknown. */
+/** `/projects` shows the grid; `/projects/:slug` the project; an unknown slug redirects to `/projects`. */
 export default function Projects() {
   const { slug } = useParams();
   const project = slug ? projectBySlug(slug) : undefined;
+  if (slug && !project) return <Navigate to="/projects" replace />;
   return (
     <main className="min-h-screen bg-gradient-to-b from-sky3 to-white px-6 pt-24 pb-16">
       <div className="mx-auto max-w-6xl">{project ? <Detail p={project} /> : <Grid />}</div>

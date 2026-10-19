@@ -1,4 +1,3 @@
-/// <reference types="node" />
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { mediaUrl, projectBySlug, projects, slug } from './projects';
