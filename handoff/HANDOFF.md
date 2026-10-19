@@ -10,8 +10,10 @@ Read this first in a new chat. It records where the work stands as of **round 44
   motion reference (menu, cursor frames, page map); unbelievablycrap.com for the project grid.
 - **Fonts:** Fredoka (name/headings) + Nunito (body).
 - Performance rules for the real build: `docs/notes/performance-rules.md`.
-- **Status:** still brainstorming in a single-file HTML mockup. No real code, no design doc yet.
-  Plan: finish Home → Projects page → Contact page → written design doc → implementation plan → React build.
+- **Status:** mockup finished (round 44). Real build started: Plan 1 of 8 (foundation + GitHub Pages deploy) is done on
+  branch `build/foundation` (Vite 8, React 19, TS, Tailwind 4, React Router 7 HashRouter, Vitest 4, oxlint; Node 22.13+).
+  `npm run dev` → http://localhost:5173/webfolio/. The section-by-section port follows the roadmap at the end of
+  `docs/superpowers/plans/2026-10-18-foundation-and-deploy.md`.
 
 ## Owner's details (already in the mockup)
 - Name **Cirilo** (hero shows `CIRILO`). Subtitle: `DATA ENGINEERING & CYBERSECURITY · BUILDING INTELLIGENCE FOR THE PHYSICAL WORLD`.
@@ -93,6 +95,17 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - When asked to "tweak" something, say exactly what changed with the old values so it can be rolled back.
 - Likes being told what was and wasn't verified. The browser pane only renders ~1 frame per screenshot, so animations are checked by
   freezing them (Web Animations `currentTime`) or reading values, not by watching.
+
+## Carry into Plan 2 (from the Plan 1 final review)
+- Add `html.calm` CSS rules (+ a `prefers-reduced-motion` fallback before JS) in the first plan that adds motion.
+- The body ResizeObserver re-measures but doesn't notify `onResize`; the scrollbar/canvases need a layout-change signal.
+- Resize settle is 200 ms in code vs 150 ms in performance-rules.md: pick one.
+- Route-change scroll reset lives in `Shell`; the bubble page transition must own it (reset once the flood covers the screen).
+- Hash routing: section glides / keyboard stops / menu must scroll by `layout.box(id).top`, never `#id` anchors.
+- Projects: keep the grid mounted with the project view as an overlay (nested route + Outlet) before the open/close animation.
+- Frame loop: pass `dt` to `write`; consider an `active()` gate; read `isCalm()` in frame tasks, `useCalm()` only for render.
+- Tests: shared `afterEach` resetting all engine modules; jsdom stubs for ResizeObserver/matchMedia when Motion/Recharts arrive.
+- Sounds: pre-warm the AudioContext on first pointerdown (mockup did) so early pops don't queue.
 
 ## Gotchas found along the way
 - SVG ids `gooA`/`gooB` belong to the player-button filters; the close-bubble split uses `blobA`/`blobB` + `blobGoo`.
