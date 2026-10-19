@@ -8,17 +8,17 @@ export default function Contact() {
       <h1 className="font-display text-5xl font-bold text-ink">Contact</h1>
       <ul className="mt-8 flex flex-col gap-4 sm:flex-row">
         <li>
-          <a className={linkClass} href={`mailto:${site.email}`}>
+          <a className={linkClass} href={`mailto:${site.email}`} data-cursor="write to me">
             {site.email}
           </a>
         </li>
         <li>
-          <a className={linkClass} href={site.github} target="_blank" rel="noopener noreferrer">
+          <a className={linkClass} href={site.github} target="_blank" rel="noopener noreferrer" data-cursor="open">
             GitHub
           </a>
         </li>
         <li>
-          <a className={linkClass} href={site.linkedin} target="_blank" rel="noopener noreferrer">
+          <a className={linkClass} href={site.linkedin} target="_blank" rel="noopener noreferrer" data-cursor="open">
             LinkedIn
           </a>
         </li>

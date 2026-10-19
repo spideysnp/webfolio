@@ -4,6 +4,7 @@ import Contact from './pages/Contact';
 import Home from './pages/Home';
 import Projects from './pages/Projects';
 import CalmBadge from './shell/CalmBadge';
+import Cursor from './shell/Cursor';
 import { startKeyboard } from './shell/keyboard';
 import { cancelGlide, startScroll } from './shell/scroll';
 import Scrollbar from './shell/Scrollbar';
@@ -39,6 +40,7 @@ function Shell() {
       </div>
       <Scrollbar />
       <CalmBadge />
+      <Cursor />
     </>
   );
 }

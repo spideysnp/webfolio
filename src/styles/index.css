@@ -55,6 +55,91 @@ html.has-cursor * {
   cursor: none;
 }
 
+/* Framed cursor (mockup .cur-box / .cur-dot / .cur-tag). Sizes and positions are written per frame. */
+.cur-box,
+.cur-dot,
+.cur-tag {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 999;
+  will-change: transform;
+}
+.cur-box {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  transition: opacity 0.2s;
+}
+.cur-box i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #fff;
+  filter: drop-shadow(0 0 3px rgba(0, 90, 180, 0.8));
+}
+.cur-box i:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+.cur-box i:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-left: 0;
+  border-bottom: 0;
+}
+.cur-box i:nth-child(3) {
+  bottom: 0;
+  left: 0;
+  border-right: 0;
+  border-top: 0;
+}
+.cur-box i:nth-child(4) {
+  bottom: 0;
+  right: 0;
+  border-left: 0;
+  border-top: 0;
+}
+.cur-root.menu-open .cur-box i {
+  border-color: #0b3f6b;
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
+}
+.cur-dot {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  transition: opacity 0.2s;
+  background: radial-gradient(circle at 32% 30%, #fff 0 18%, #bff0ff 40%, #2aa6f0 100%);
+  box-shadow:
+    0 0 10px rgba(80, 200, 255, 0.9),
+    inset 0 -2px 3px rgba(0, 60, 140, 0.4);
+}
+.cur-tag {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font: 600 11px/1.3 ui-monospace, Menlo, monospace;
+  letter-spacing: 0.04em;
+  color: #08406b;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(190, 235, 255, 0.85));
+  border: 1px solid #fff;
+  box-shadow: 0 2px 8px rgba(0, 60, 120, 0.3);
+}
+.cur-tag.show {
+  opacity: 1;
+}
+html.cur-off .cur-box,
+html.cur-off .cur-dot,
+html.cur-off .cur-tag {
+  opacity: 0 !important;
+}
+
 @layer base {
   body {
     font-family: var(--font-body);
