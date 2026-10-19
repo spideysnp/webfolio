@@ -20,7 +20,7 @@
 - Every sound effect plays at its own gain of 0.15; the page's master volume is never touched.
 - Reduced motion: honour `prefers-reduced-motion: reduce`; the `M` key toggles a preview of it (class `calm` on `<html>`).
 - Animation and scroll state never live in React state (no per-frame `setState`).
-- CI uses Node 22; local development works on Node ≥ 20.19.
+- CI uses Node 22; local development needs Node 22.13+ (or 24+), matching the toolchain's engines.
 
 ## Review Focus
 

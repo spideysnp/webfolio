@@ -2,8 +2,10 @@
 // Plain Node ESM, no dependencies. Exits 1 with a list of problems, or prints "dist OK".
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const DIST = 'dist';
+// Resolved from this script's location, so the check works from any working directory.
+const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const BASE = '/webfolio/';
 const REQUIRED = ['media/windows_vista_desktop_480.webp', 'sounds/bubble-pop1.mp3'];
 
@@ -21,8 +23,9 @@ if (!existsSync(indexPath)) fail([`${indexPath} missing (run npm run build first
 const problems = [];
 const html = readFileSync(indexPath, 'utf8');
 
-const localUrls = [...html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']*)["']/gi)]
-  .map((m) => m[1].trim())
+// Name must follow whitespace (or the start), so data-src / data-href are not matched.
+const localUrls = [...html.matchAll(/(?:^|\s)(?:src|href)\s*=\s*(["'])(.*?)\1/gi)]
+  .map((m) => m[2].trim())
   .filter((url) => url && !isExternal(url));
 
 for (const url of localUrls) {
