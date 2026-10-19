@@ -1,0 +1,157 @@
+# Webfolio handoff
+
+Read this first in a new chat. It records where the work stands as of **round 44** (`aero-page-v44.html`).
+
+## The project
+- Personal portfolio for **Cirilo** (data engineering & cybersecurity). GitHub repo `webfolio`, to be hosted on GitHub Pages at `/webfolio/`.
+- **Stack (decided):** Vite + React + TypeScript + Tailwind, Recharts/D3 for charts, React Router. GSAP + Lenis suggested, not confirmed.
+- **Theme (permanent):** Frutiger Aero / Neo-Aero, with modern motion from the inspiration sites in `refs/website_refs.md`
+  (screenshots: `refs/pics/web-inspo/`; theme photos: `refs/pics/frutiger-aero/`, `refs/pics/neo-aero/`). Bhuvan S Prasad's site is the main
+  motion reference (menu, cursor frames, page map); unbelievablycrap.com for the project grid.
+- **Fonts:** Fredoka (name/headings) + Nunito (body).
+- Performance rules for the real build: `docs/notes/performance-rules.md`.
+- **Status:** still brainstorming in a single-file HTML mockup. No real code, no design doc yet.
+  Plan: finish Home → Projects page → Contact page → written design doc → implementation plan → React build.
+
+## Owner's details (already in the mockup)
+- Name **Cirilo** (hero shows `CIRILO`). Subtitle: `DATA ENGINEERING & CYBERSECURITY · BUILDING INTELLIGENCE FOR THE PHYSICAL WORLD`.
+- Email `cperez60@uh.edu` · GitHub `https://github.com/spideysnp` · LinkedIn `https://www.linkedin.com/in/ciriloperez`.
+- Résumé not uploaded yet: résumé links show a bubble "My résumé isn't uploaded yet. Check back soon!" (only on the Contact page now).
+- Project tiles and project-view text are still placeholders; "Live demo" is a placeholder link.
+
+## Viewing the mockup
+- From the repo root: `bash scripts/preview.sh` → http://localhost:8000 (`PORT=8080 bash scripts/preview.sh` for another port).
+  It always serves the **newest** `aero-page-v*.html` on each page load (no restart needed for new rounds), with caching off.
+  If an old server is still running from before round 34, stop it (Ctrl+C) and start it again once.
+- Files: `.superpowers/brainstorm/14703-1792306873/content/` (rounds 9–34 + all `.webp` images and `.mp3` sounds) is the main folder;
+  `18068-1792312370/content/` holds a copy of the newest rounds; `11309-1792301354/content/` has rounds 1–8.
+  `aero-page-v3.html` is the user's declared old fallback. Every change is a new round file; earlier rounds are kept.
+- Add `?fps` to the URL (e.g. `localhost:8000/?fps#/`) for an on-page fps / worst-frame meter (top-left).
+- Add `?perf` to the URL to record frame times in `window.__perf`. Press **M** for calm (reduced-motion) mode.
+
+## Site as it stands (v44)
+**Global**
+- Top bar (Home · Projects · Contact) top-right as a clear soap-bubble capsule with a springy pill; round glass **menu button** to its right.
+- **Cursor:** white corner brackets + lagging bubble dot + label tag. Clickable items get framed (brackets wrap the item, dot moves freely
+  inside). Bubbles are excluded (hero bubbles, nav links, menu/close bubbles, `.bubbly` buttons). Pipeline: player buttons framed, stage
+  names frame their grey dot, only the slider **knob** is framed (hovering the bar does nothing).
+- **Scrollbar:** custom; silver knob (the pipeline knob stood upright) with a green fill down to it; green glow while held. Also used on the
+  open project view (the browser's bar is hidden there).
+- **Menu:** two white panes close from top and bottom, then a numbered list (Home, About, Pipeline, Say hi, Projects, Contact), a preview
+  beside the hovered item, a **page map** (one segment per stop, green fill = everything before you, silver knob = YOU, "% READ"),
+  email + GitHub + LinkedIn in the footer. Opening: the scrollbar flies/morphs into the page map (on Projects the map draws in top-down
+  after the panes shut). Picking an item: the map's knob and green glide together as one bar (0.85 s), then the menu closes and flies back
+  into the scrollbar. Exit: rows slide down one by one (bottom first), then panes open. The menu button's two lines turn into an X.
+- **Page change:** bubble flood (340 realistic soap bubbles over a water wash) with `bubble-sound-transition.mp3` (first 2.3 s, 30 ms fade).
+- **Sounds:** Web Audio, every effect at its own 15% (master untouched). Pops pick one of `bubble-pop1/2/3.mp3` at random.
+- **Keyboard:** ↓ → Space forward, ↑ ← Shift+Space back, one stop at a time (ease-out, starts instantly).
+
+**Home**
+- **Hero:** photo, 36 soap bubbles floating up (round 36 behaviour restored in round 42: leaving the top → back in at the bottom,
+  popped ones respawn after 1.4 s). Modelled on a real bubble photo: clear, crisp bright rim, soft sun hot spot + curved sky
+  window, a baked rainbow film image that turns (`--filmImg`). Sizes scale with the window (`bubScale`). They dodge the cursor,
+  bounce off each other, tear-open pop with sound. A very small bubble (≤ 0.42× the other's radius) meeting a big one has a 20%
+  chance to stick to its surface and ride along for 7–18 s (max 2 riders per bubble; let go if the host pops);
+  similar-sized ones (> 0.6×) have a 6% chance to join as a double bubble. Stationary sun with slowly turning rays.
+  Scrolling swells the sun into a light leak (red/cyan ring circling the sun, glow spots orbiting and spreading, screen washing bright),
+  peaking ~60% down the hero and clearing into About. Name `CIRILO` with soft cloud glow; hover parts it in a circle (r 30 × window scale).
+- **About** (pinned, 640vh; canvas `#aboutCv`, `drawAbout`): scroll-scrubbed build-up after justus-john.com's KI section, in Aero
+  style: glass prompt types "What can Cirilo build with my data?" (autocomplete ghost + Tab accept) → token chips with ids →
+  embedding grid → one column per token → self-attention arcs → feed-forward net (layer 01–12/12) → autoregressive: for each of
+  5 cards a bead runs out, 3 candidates with odds show, the card writes itself (Data pipelines, Cloud warehouses, Security
+  monitoring, Dashboards, Automation — placeholder copy in `ACARDS`). Plays backwards when scrolling up.
+- (old About text removed) **Pipeline** (pinned; Ingest/Transform/Store/Serve; WMP-style player with bold icons; green rail reaching past
+  Ingest and Serve; camera springs ~5% on stage change), **Say hi** (bubble letters; circular gap round the cursor (r 50 × window scale) with a soft,
+  flowing spring; the crossing fish pushes the same way at its own size; readout), **Contact me** bubble that pops (with sound) before the page transition.
+- **Aurora ribbons** (replaced the green wireframe spiral in round 42): 4 translucent Vista-style light ribbons (green, teal, sky
+  blue) down the right 30vw of every page (`#spiral` canvas, `RIBBONS` + `drawSpirals`). Each snakes, twists through itself, has a
+  glossy white edge and a soft glow (drawn with 'lighter'), plus a faint teal outline so it shows on pale sections. Slow drift plus a
+  scroll boost; they scroll by at 0.3× page speed, but hold completely still once you reach Say hi. The spiral-bubble geyser (rounds 37–41) was removed entirely.
+
+**Projects**
+- 3 × 3 glossy tiles (Aero gloss cap, rim, title card), straight endless grid, scroll or drag only; tiles float gently.
+- Resting 1 s on a tile: a white vignette gathers into a spotlight (hole hidden under the tile); hovered tile leans toward the cursor.
+- Hint bubble "Scroll or drag in any direction. Click a project to open it!" pops when clicked (back next visit).
+- Tile click grows into a full-screen project view (`#/projects/<slug>`): starts rounded and glossy with its title card, then full-bleed.
+  Closing shrinks it back with the corners, gloss, rim, shadow and title card fading back in, landing on the tile.
+- Close bubble buds off the menu button (gooey metaball split), merges back if the menu is opened, pops with sound when clicked.
+  What the project view should contain is still open (user will describe).
+
+**Contact**
+- Links (email, GitHub, LinkedIn, résumé notice) + Aero audio visualizer (placeholder synth loop).
+
+## Next / open
+- Round 44 was the last mockup round: next step is the real build (Vite + React + TS + Tailwind + Motion + Recharts/D3,
+  GitHub Actions to Pages; React Router only if needed; R3F optional). Plan 1 of 8 (foundation + deploy): `docs/superpowers/plans/2026-10-18-foundation-and-deploy.md`.
+- User to check v34/v35 (screenshots before round 34 were of v32 because the old preview server kept serving it).
+- Projects: what the full-screen project view contains. Contact page polish. Real project data and images.
+- Then: write the design doc and implementation plan, move to the React build.
+
+## How the user works
+- Gives feedback in long voice-typed messages plus many screenshots; wants exact visual matches to references; iterates page by page.
+- Each change goes in a new round file; earlier rounds kept as fallbacks.
+- When asked to "tweak" something, say exactly what changed with the old values so it can be rolled back.
+- Likes being told what was and wasn't verified. The browser pane only renders ~1 frame per screenshot, so animations are checked by
+  freezing them (Web Animations `currentTime`) or reading values, not by watching.
+
+## Gotchas found along the way
+- SVG ids `gooA`/`gooB` belong to the player-button filters; the close-bubble split uses `blobA`/`blobB` + `blobGoo`.
+- `.cta` and `.wall-hint` are centred with `translateX(-50%)`; their pop animation (`ctaPop`) keeps that transform.
+- `sm.cols` (smoke grid) is a number; letter spans for the name fade-in are `sm.spans`.
+- Hidden pages measure 0 high; canvases sized while hidden are re-sized on first visit (`relayout`).
+- `vscale()` = min(vw/1440, vh/900) clamped 0.4–1.3: the cursor gaps and bubble sizes follow it.
+- Resizing: `liveResize` runs each frame while the window changes (all canvases re-sized, pipeline/tiles/Say hi rebuilt with seeded
+  randoms so nothing jumps); `onResize` does the full rebuild 200 ms after it stops (smoke title shows as plain DOM text meanwhile).
+- Hero bubble rendering (round 40, for lag): each `.rb` is a fixed full-size element on its own layer (`will-change`,
+  `contain`); growth is a transform scale (`s.r / s.full`), never a width change. No mask except while popping (`.popping`), no
+  blend modes; the rainbow film + swirls are baked once into `--filmImg` (a blob image) that the `::before` turns.
+- Cursor lock-on (`pickTarget`): item under the pointer, else keep the locked item while within 26px of it, else any clickable
+  within ~18px (16 sample points). A real click while locked on but just outside the item is forwarded to it (capture listener).
+- Project close (`closeFull`): a separate `.tile.fly` frame (same gloss/rim/title card as tiles) starts over the big image and is
+  resized (left/top/width/height, never scaled) for 680 ms toward the tile's live rect; the page fades, the real tile is hidden
+  until the frame lands, then the frame fades out over it.
+- Map fills are always "everything above a line" (`fillLine`), which is what lets the knob and the green move as one.
+
+## Round log (newest first, one line each)
+- 44: ribbons follow scroll again (0.3×) but freeze in Say hi; project close = resized fly frame (no squash/re-crop); About replaced
+  with the token → attention → network → answer-cards build-up (640vh, was 220vh with placeholder paragraphs).
+- 43: hero bubbles rise 0.6–1.3 (was 0.35–0.9), sizes 34 + rand^1.25·180 px (was 26 + rand²·210, mostly small); ribbons no longer
+  move with scroll except in Say hi; section glides 950 + d·0.75 ms (was 650 + d·0.6), keys min(1450, 780 + d·0.26) (was min(1000,
+  520 + d·0.18)); fish follow 0.032 (was 0.06) over T 0.44–0.98 (was 0.5–0.98); smooth project close; cursor lock-on reach + click forwarding.
+- 42: spiral geyser removed entirely; original floating hero bubbles back (36; round 36 had 42), keeping the round 40/41 speed-ups;
+  green spiral → aurora light ribbons, now on every page including Projects.
+- 41: more lag cuts (user is on Firefox): sun/bokeh canvas no `mix-blend-mode:screen`, 0.6x resolution (was DPR), every other frame
+  when not scrolling; nav bar + menu button lose `backdrop-filter` (frost via inset shadow instead); hidden smoke-source title
+  `visibility:hidden`; geyser canvas is the spiral strip only (26vw, was full screen); HERO_MAX 32→24, moving 18→14; `?fps` meter.
+- 40: lag fix: hero bubbles fixed-size + scale growth, mask only while popping, screen blend + 2 masked film layers → 1 baked film
+  image (normal blend, opacity .85, 14 s turn); HERO_MAX 48→32, moving 28→18; self-pops throw 6 droplets.
+- 39: geyser 24→4/s; speeds about two levels slower (1050/760/480/260/110/70 → 560/420/260/150/80/55 px/s); hero bubbles ride the
+  spiral as colliding DOM bubbles, then follow up-and-around paths (left over the top / right curl), bigger (r 25–120, was ≤110 grown
+  from spiral size); canvas spray removed; floaters live 8–16 s (was 18–38); HERO_MAX 38→48 with 28 moving.
+- 38: hero bubbles now only come from the spiral (no own spawning/respawn; 16 seeded at load); geyser 9→24/s, bubbles r 6–20→10–40,
+  speed by section (was a flat 360–480 px/s); breakaways become DOM hero bubbles with a launch arc + grow + slow float; spray arcs too.
+- 37: name hover ✦ → circle, r 30×vscale (was ~68px, shoulder .65→.5, spread 1.5→1.2, reach 5→4); Say hi r 50×vscale (was 50);
+  less white bubbles (hot spot .95/.55/.16→.9/.42/.08, window .34→.17, low crescent .3→.2, film clear centre 34%→42%, swirls .5→.36,
+  transition window .85/.3→.55/.16); spiral geyser; live resize (no stretched canvases, DPR follows zoom, bubbles scale with window).
+- 36: bubbles: star glints removed (hero + transition sprite) → soft blooming hot spots; iridescence stronger (`::before` film opacity .8
+  was .65, reaches further in, 11 s turn was 9 s; new `::after` oil-slick swirls, opacity .5, 26 s reverse turn). Physics: small bubbles
+  stick to big ones (STICK_SMALL 0.42, chance 0.2, MAX_RIDERS 2), similar sizes pair up (PAIR_CHANCE 0.06), bounce impulse 1.25 (was 0.8).
+- 35: hero + transition bubbles restyled after a real bubble photo (crisp rim, sky reflections, star glints, film opacity .65 was .9);
+  Say hi cursor gap r 50 (was 100); fish uses the same push strength (s 1.6, was 1) at its own size.
+- 34: closing/opening project view carries the tile's title card too (lands within ~3px of the tile); Say hi gap r 100, spring
+  0.05/0.89 (was r 66, 0.1/0.8); brighter glowing bubble rims; dimmer name glow (halo .7/.45/.25, was .95/.8/.55); preview script always serves newest.
+- 33: map green retracts with the knob as one bar; project view rounded+glossy grow/shrink; hint pops; project-view custom scrollbar;
+  résumé removed from menu footer; Say hi r 66; lag pass (skip hidden drawing, bokeh canvas off when empty, hero animations pause off screen).
+- 32: instant-start keyboard glides; bokeh circles orbit and turn with scroll; new subtitle; `scripts/preview.sh`.
+- 31: real name/links/email, résumé notice; 0.85 s explicit menu-slider glide.
+- 30: knob-only cursor frame on the pipeline bar; first menu glide; rotating sun rays; Projects hint wording + bubble.
+- 29: scrollbar fill fix; close bubble = clear glass + hover glow; stronger tile lean; Projects map top-down reveal; sun light-leak on scroll.
+- 28: light close bubble, visible goo merge, staggered menu exit, Contact me pop, map rebuilt after page jumps.
+- 27: green map, fills follow the path across pages, YOU clamp, 15% sounds, 2.3 s transition sound.
+- 26: real pop sounds; scroll-only Projects; reverse merge; silver knob + green-fill scrollbar; per-segment map morph.
+- 25: round-23 scrollbar restored + morph into map; gooey split/merge; floating tiles; spotlight under tile; Contact me bubble; name warp fix.
+- 24: page map + YOU, close bubble buds off menu button, vignette spotlight, bolder player icons, cursor frames on player controls.
+- 23: keyboard navigation; bouncy pipeline camera.
+- 22: realistic bubble transition; lag fix after transitions; canvas-based name fade-in.
+- 21: menu with two-pane transition, cursor frames, 3 × 3 glossy project grid, scrollbar green only while held.
+- 1–20: hero, bubbles, cursor, spiral, About, Pipeline, Say hi, pages/router, bubble transition, calm mode (see older round files).
