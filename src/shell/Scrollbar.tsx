@@ -4,7 +4,7 @@
  * when they change; the track's own height is read on layout changes only.
  */
 import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import { useLocation } from 'react-router-dom';
+import { matchPath, useLocation } from 'react-router-dom';
 import { layout } from '../engine/layout';
 import { addFrameTask } from '../engine/loop';
 import { clamp } from '../engine/math';
@@ -37,7 +37,8 @@ const scrollMax = () => Math.max(0, layout.docH - vh());
 
 export default function Scrollbar() {
   const { pathname } = useLocation();
-  const onProjects = pathname === '/projects';
+  // The grid only (trailing slash too); a project page scrolls like any other.
+  const onProjects = matchPath({ path: '/projects', end: true }, pathname) !== null;
   const projectsRef = useRef(onProjects);
   const track = useRef(0);
   const drawn = useRef<Drawn>({ hidden: false, h: -1, y: -1, fill: -1, now: -1 });
@@ -87,10 +88,13 @@ export default function Scrollbar() {
       drawNow();
     };
     const offChange = layout.onLayoutChange(measureTrack);
+    // Live while resizing too (every frame), so the knob can't overrun a shrinking track.
+    const offResize = layout.onResize(measureTrack);
     measureTrack();
     const offTask = addFrameTask({ write: () => drawNow() });
     return () => {
       offTask();
+      offResize();
       offChange();
     };
   }, []);
@@ -124,6 +128,7 @@ export default function Scrollbar() {
 
   // Clicking the track glides so that point is centred.
   const onBarDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
     hold();
     const r = e.currentTarget.getBoundingClientRect();
     if (r.height <= 0) return;
@@ -133,6 +138,7 @@ export default function Scrollbar() {
 
   const onThumbDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.stopPropagation(); // not a track click
+    if (e.button !== 0) return;
     hold();
     drag.current = { y: e.clientY, s: window.scrollY };
     e.currentTarget.setPointerCapture?.(e.pointerId);

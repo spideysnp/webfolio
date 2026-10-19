@@ -110,6 +110,8 @@ html.has-cursor * {
       linear-gradient(90deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 55%),
       linear-gradient(180deg, #3aa910 0, #6fd23c 4px, #e6ebf0 5.5px, #ffffff 50%, #e6ebf0 calc(100% - 5.5px), #6fd23c calc(100% - 4px), #3aa910 100%);
     transition: box-shadow 0.2s;
+    /* A touch drag on the knob must not turn into a browser pan. */
+    touch-action: none;
   }
   #sbar.held #sthumb {
     box-shadow:
