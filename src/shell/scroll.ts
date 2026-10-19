@@ -124,12 +124,17 @@ export function setScrollbarHeld(held: boolean): void {
 
 let lastY = -1;
 let lastDir: 1 | -1 = 1;
+let pointerHeld = false;
+let touchHeld = false;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let stopWatcher: (() => void) | null = null;
 
+// Capture phase: cancel before any element handler runs, so a glide an element starts on pointerdown survives.
+const CAPTURE: AddEventListenerOptions = { capture: true, passive: true };
+
 /**
  * Glides, the Home section nudge (240 ms after scrolling stops) and the
- * wheel/pointerdown cancel. `getPage` returns the current pathname.
+ * wheel/pointerdown/resize cancel. `getPage` returns the current pathname.
  */
 export function startScroll(getPage: () => string): () => void {
   stopWatcher?.();
@@ -138,31 +143,64 @@ export function startScroll(getPage: () => string): () => void {
   const tryNudge = () => {
     idleTimer = undefined;
     const s = getShell();
-    if (glide || getPage() !== '/' || isCalm() || s.menuOpen || s.covered || scrollbarHeld) return;
+    if (glide || getPage() !== '/' || isCalm() || s.menuOpen || s.covered) return;
+    if (scrollbarHeld || pointerHeld || touchHeld) return;
     const to = nudgeTarget(homeBoxes(), window.scrollY, viewportH(), lastDir);
     if (to !== null) glideTo(to, 'nudge');
   };
-  const onScroll = () => {
-    const y = window.scrollY;
-    if (y !== lastY) lastDir = y > lastY ? 1 : -1;
-    lastY = y;
+  const arm = () => {
     clearTimeout(idleTimer);
     idleTimer = undefined;
     // Our own glide's scroll events don't arm the nudge.
     if (!glide) idleTimer = setTimeout(tryNudge, NUDGE_IDLE_MS);
   };
-  const cancel = () => cancelGlide();
+  const onScroll = () => {
+    const y = window.scrollY;
+    if (y !== lastY) lastDir = y > lastY ? 1 : -1;
+    lastY = y;
+    arm();
+  };
+  const onWheel = () => cancelGlide();
+  const onPointerDown = () => {
+    pointerHeld = true;
+    cancelGlide();
+  };
+  const onPointerUp = () => {
+    pointerHeld = false;
+    arm();
+  };
+  const onTouchStart = () => {
+    touchHeld = true;
+  };
+  const onTouchEnd = (e: Event) => {
+    touchHeld = ((e as TouchEvent).touches?.length ?? 0) > 0;
+    if (!touchHeld) arm();
+  };
 
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('wheel', cancel, { passive: true });
-  window.addEventListener('pointerdown', cancel, { passive: true });
+  window.addEventListener('wheel', onWheel, CAPTURE);
+  window.addEventListener('pointerdown', onPointerDown, CAPTURE);
+  window.addEventListener('pointerup', onPointerUp, CAPTURE);
+  window.addEventListener('pointercancel', onPointerUp, CAPTURE);
+  window.addEventListener('touchstart', onTouchStart, CAPTURE);
+  window.addEventListener('touchend', onTouchEnd, CAPTURE);
+  window.addEventListener('touchcancel', onTouchEnd, CAPTURE);
+  const offResize = layout.onResize(() => cancelGlide());
 
   const stop = () => {
     window.removeEventListener('scroll', onScroll);
-    window.removeEventListener('wheel', cancel);
-    window.removeEventListener('pointerdown', cancel);
+    window.removeEventListener('wheel', onWheel, { capture: true });
+    window.removeEventListener('pointerdown', onPointerDown, { capture: true });
+    window.removeEventListener('pointerup', onPointerUp, { capture: true });
+    window.removeEventListener('pointercancel', onPointerUp, { capture: true });
+    window.removeEventListener('touchstart', onTouchStart, { capture: true });
+    window.removeEventListener('touchend', onTouchEnd, { capture: true });
+    window.removeEventListener('touchcancel', onTouchEnd, { capture: true });
+    offResize();
     clearTimeout(idleTimer);
     idleTimer = undefined;
+    pointerHeld = false;
+    touchHeld = false;
     cancelGlide();
     if (stopWatcher === stop) stopWatcher = null;
   };
@@ -178,6 +216,8 @@ export function __resetForTests(): void {
   clearTimeout(idleTimer);
   idleTimer = undefined;
   scrollbarHeld = false;
+  pointerHeld = false;
+  touchHeld = false;
   lastY = -1;
   lastDir = 1;
 }

@@ -7,6 +7,7 @@ import { startKeyboard } from './keyboard';
 const b = { hero: { top: 0, h: 800 }, about: { top: 800, h: 1760 }, pipeline: { top: 2560, h: 3200 }, talk: { top: 5760, h: 1600 } };
 
 let scrollTo: ReturnType<typeof vi.fn>;
+let docH = 100_000;
 const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = window) => {
   const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
   target.dispatchEvent(e);
@@ -26,6 +27,8 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => {});
   vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+  docH = 100_000;
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockImplementation(() => docH);
   scrollTo = vi.fn();
   window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
 });
@@ -119,6 +122,62 @@ describe('keyboard stops', () => {
     expect(glideTarget()).toBeNull();
     expect(scrollTo).not.toHaveBeenCalled();
     stopContact();
+  });
+
+  it('stops past the end of the page are clamped: a page that fits the window does nothing', () => {
+    registerBoxes({ listen: { top: 400, h: 400 } });
+    docH = 800; // === vh
+    const stop = startKeyboard(() => '/contact');
+    const e = press('ArrowDown');
+    expect(e.defaultPrevented).toBe(false);
+    expect(glideTarget()).toBeNull();
+    expect(scrollTo).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('Home stops clamp to the max scroll', () => {
+    registerBoxes(b);
+    docH = 2000; // max scroll 1200
+    const stop = startKeyboard(() => '/');
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(glideTarget()).toBe(1200);
+    expect(press('ArrowDown').defaultPrevented).toBe(false);
+    expect(glideTarget()).toBe(1200);
+    stop();
+  });
+
+  it('ignores an already handled key, and key repeat while gliding', () => {
+    registerBoxes(b);
+    const stop = startKeyboard(() => '/');
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    el.addEventListener('keydown', (e) => e.preventDefault());
+    press('ArrowDown', {}, el);
+    expect(glideTarget()).toBeNull();
+    press('ArrowDown');
+    expect(glideTarget()).toBe(800);
+    const e = press('ArrowDown', { repeat: true });
+    expect(e.defaultPrevented).toBe(true); // the native scroll doesn't fight the glide
+    expect(glideTarget()).toBe(800);
+    stop();
+  });
+
+  it('keys do nothing on media, sliders or textboxes', () => {
+    registerBoxes(b);
+    const stop = startKeyboard(() => '/');
+    const els: HTMLElement[] = [document.createElement('audio'), document.createElement('video')];
+    for (const role of ['slider', 'textbox']) {
+      const d = document.createElement('div');
+      d.setAttribute('role', role);
+      els.push(d);
+    }
+    for (const el of els) {
+      document.body.appendChild(el);
+      expect(press('ArrowDown', {}, el).defaultPrevented).toBe(false);
+    }
+    expect(glideTarget()).toBeNull();
+    stop();
   });
 
   it('stops listening after the returned cleanup', () => {

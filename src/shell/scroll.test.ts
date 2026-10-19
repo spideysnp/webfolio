@@ -127,6 +127,28 @@ describe('glides', () => {
     stop();
   });
 
+  it('a glide started inside an element pointerdown handler survives', () => {
+    const stop = startScroll(() => '/');
+    const track = document.createElement('div');
+    document.body.appendChild(track);
+    track.addEventListener('pointerdown', () => glideTo(1500, 'key'));
+    track.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(glideTarget()).toBe(1500);
+    track.remove();
+    stop();
+  });
+
+  it('a window resize cancels a running glide', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stop = startScroll(() => '/');
+    glideTo(2000, 'key');
+    window.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(200);
+    expect(glideTarget()).toBeNull();
+    stop();
+    vi.useRealTimers();
+  });
+
   it('a pointerdown cancels a running glide', () => {
     const stop = startScroll(() => '/');
     glideTo(2000, 'key');
@@ -203,6 +225,15 @@ describe('section nudge watcher', () => {
     setScrollbarHeld(true);
     expect(tryNudge()).toBeNull();
     setScrollbarHeld(false);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(tryNudge()).toBeNull(); // a pointer is held down
+    window.dispatchEvent(new Event('pointerup'));
+    vi.advanceTimersByTime(240);
+    expect(glideTarget()).toBe(2560); // released: the nudge re-arms
+    cancelGlide();
+    window.dispatchEvent(new Event('touchstart'));
+    expect(tryNudge()).toBeNull(); // a finger is down
+    window.dispatchEvent(new Event('touchend'));
     expect(tryNudge()).toBe(2560);
     stop();
   });
