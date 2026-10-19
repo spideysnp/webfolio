@@ -107,6 +107,12 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Tests: shared `afterEach` resetting all engine modules; jsdom stubs for ResizeObserver/matchMedia when Motion/Recharts arrive.
 - Sounds: pre-warm the AudioContext on first pointerdown (mockup did) so early pops don't queue.
 
+## Carry into later plans (from Plan 2 reviews)
+- `html.sbar-morph` hides the scrollbar with opacity (not `hidden`) so the menu flight can read its rect.
+- When the project view lands (Plan 7), the scrollbar's scroll source (docH, sy, scrollTo) must become pluggable so it tracks the
+  project view's own scroll, like the mockup's `pfScrolling`.
+- Task 7: feed scroll/keyboard the *shown* location, ignore keys while `covered`, `cancelGlide()` at the swap.
+
 ## Gotchas found along the way
 - SVG ids `gooA`/`gooB` belong to the player-button filters; the close-bubble split uses `blobA`/`blobB` + `blobGoo`.
 - `.cta` and `.wall-hint` are centred with `translateX(-50%)`; their pop animation (`ctaPop`) keeps that transform.
