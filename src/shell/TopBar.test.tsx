@@ -47,6 +47,20 @@ it('keeps the link names and marks the current page', () => {
   expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
 });
 
+it('the pressed pill is placed under the route\'s link on first render, with no click', () => {
+  stubPrototype();
+  renderAt('/projects');
+  expect(pressed().dataset.targetX).toBe('83');
+  expect(pressed().dataset.targetW).toBe('86');
+  // Snapped before first paint, not sprung in from 0.
+  expect(pressed().style.transform).toBe(`translateX(${83 + 86 / 2 - 50}px) scale(0.86, 1)`);
+});
+
+it('keeps the banner landmark around the main nav', () => {
+  renderAt('/');
+  expect(screen.getByRole('banner')).toContainElement(screen.getByRole('navigation', { name: 'Main' }));
+});
+
 it('the pressed pill sits under the active link after navigating', () => {
   renderAt('/');
   stubOffsets();
@@ -66,4 +80,12 @@ it('in calm mode the pill snaps without a spring', async () => {
   await waitFor(() => expect(pressed().style.transform).toBe(`translateX(${83 + 86 / 2 - 50}px) scale(0.86, 1)`), {
     timeout: 150, // a spring would still be travelling
   });
+});
+
+it('turning calm on mid-flight lands the pill on its target at once', () => {
+  stubPrototype();
+  renderAt('/');
+  fireEvent.click(screen.getByRole('link', { name: 'Contact' })); // springing, squished
+  act(() => setCalm(true));
+  expect(pressed().style.transform).toBe(`translateX(${173 + 82 / 2 - 50}px) scale(0.82, 1)`);
 });

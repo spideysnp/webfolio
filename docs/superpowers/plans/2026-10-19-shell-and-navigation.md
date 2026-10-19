@@ -190,7 +190,7 @@ it('adds held while the pointer is down and removes it on pointerup', ...)
 - Produces:
   - `pillStretch(vxPxPerSec: number): number` = `min(0.18, |vx| / 4200)`
   - `pillScale(w: number, stretch: number, squish: number): { sx: number; sy: number }` = `{ sx: (w/100)*(1+stretch)*(1-squish*0.12), sy: (1-stretch*0.45)*(1-squish*0.2) }` (the pill element is 100 px wide and scaled)
-  - `PILL_SPRING = { stiffness: 144, damping: 18, mass: 1 }` (the mockup's per-frame k 0.04 / damping 0.74 at 60 fps); squish starts at 0.45 on click and decays ×0.93 per frame (≈ `exp(-4.35·s)`)
+  - `PILL_SPRING = { stiffness: 123.5, damping: 18.06, mass: 1 }` (the exact conversion of the mockup's per-frame k 0.04 / damping 0.74 at 60 fps); squish starts at 0.45 on click and decays ×0.93 per frame (≈ `exp(-4.35·s)`)
   - `hoverTarget(pointerX: number, links: { left: number; width: number }[]): { x: number; w: number }` — width of the nearest link, `x = clamp(pointerX - w/2, firstLeft, lastRight - w)`
 - Look and placement: mockup `nav`, `nav::before` (rainbow rim), `nav::after` (gloss cap), `.nav-pill.on` (pressed, follows the current route), `.nav-pill.hover` (bubble that follows the pointer while hovering); fixed `top:14px; right:96px`; link text 13px/700. Keep `NavLink` accessible names "Home", "Projects", "Contact" and `aria-current`.
 - Calm: springs replaced by direct set (no stretch, no squish).

@@ -1,4 +1,4 @@
-import { hoverTarget, pillScale, pillStretch, squishAt, SQUISH_START } from './jelly';
+import { hoverTarget, PILL_SPRING, pillScale, pillStretch, squishAt, SQUISH_START } from './jelly';
 
 it('stretch grows with speed and is capped', () => {
   expect(pillStretch(0)).toBe(0);
@@ -23,4 +23,8 @@ it('squish decays like ×0.93 per 60 fps frame', () => {
   expect(squishAt(0)).toBe(SQUISH_START);
   expect(squishAt(1 / 60)).toBeCloseTo(SQUISH_START * 0.93, 3);
   expect(squishAt(10 / 60)).toBeCloseTo(SQUISH_START * 0.93 ** 10, 3);
+});
+
+it('the spring is the exact conversion of the mockup per-frame spring', () => {
+  expect(PILL_SPRING).toEqual({ stiffness: 123.5, damping: 18.06, mass: 1 });
 });
