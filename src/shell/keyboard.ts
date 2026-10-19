@@ -37,7 +37,9 @@ export function startKeyboard(getPage: () => string): () => void {
   stopListening?.();
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || getShell().menuOpen || inControl(e.target)) return;
+    const shell = getShell();
+    // Under the menu or the bubble flood the page is hidden (and about to change): leave the keys alone.
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || shell.menuOpen || shell.covered || inControl(e.target)) return;
     const space = e.key === ' ';
     const fwd = e.key === 'ArrowDown' || e.key === 'ArrowRight' || (space && !e.shiftKey);
     const back = e.key === 'ArrowUp' || e.key === 'ArrowLeft' || (space && e.shiftKey);

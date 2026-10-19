@@ -16,10 +16,11 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { isCalm, useCalm } from '../engine/calm';
 import { onResize } from '../engine/layout';
 import { hoverTarget, PILL_SPRING, pillStretch, pillTransform, SQUISH_DURATION, squishAt } from './jelly';
+import { useTargetPathname } from './targetLocation';
 
 const LINKS = [
   { to: '/', label: 'Home', end: true },
@@ -122,7 +123,8 @@ function usePill(): Pill {
 
 /** Glass soap-bubble capsule, fixed top-right; the pressed pill follows the route, the hover bubble the pointer. */
 export default function TopBar() {
-  const { pathname } = useLocation();
+  // The pill follows the navigation as it's made (the target), not the page swap under the flood.
+  const pathname = useTargetPathname();
   const navRef = useRef<HTMLElement>(null);
   const linkRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const { ref: onRef, put: putOn, squash: squashOn } = usePill();

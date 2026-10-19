@@ -38,6 +38,7 @@ import {
 } from './menuModel';
 import { cancelGlide, glideTo } from './scroll';
 import { getShell, setShell, useShell } from './shellState';
+import { useTargetPathname } from './targetLocation';
 
 /** The panes have met this long after opening: the page underneath can skip its frame work. */
 const COVER_MS = 760;
@@ -53,7 +54,10 @@ const SCROLL_KEYS = new Set([' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export default function Menu() {
+  // The map shows the page on screen (the shown location under the bubble flood);
+  // closing on a route change follows the navigation itself (the target).
   const { pathname } = useLocation();
+  const target = useTargetPathname();
   const navigate = useNavigate();
   const { menuOpen: open } = useShell();
   const page = pageKey(pathname);
@@ -351,7 +355,7 @@ export default function Menu() {
     }
     if (menuNav.current) menuNav.current = false;
     else if (getShell().menuOpen) closeRef.current(true);
-  }, [pathname]);
+  }, [target]);
 
   // Unmount: nothing left running, the scrollbar back, the flags down.
   useEffect(() => {

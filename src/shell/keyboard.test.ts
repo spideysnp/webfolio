@@ -76,7 +76,7 @@ describe('keyboard stops', () => {
     stop();
   });
 
-  it('keys do nothing on /projects, with the menu open, or inside an input', () => {
+  it('keys do nothing on /projects, with the menu open, under the flood, or inside an input', () => {
     registerBoxes(b);
     let page = '/projects';
     const stop = startKeyboard(() => page);
@@ -88,6 +88,10 @@ describe('keyboard stops', () => {
     press('ArrowDown');
     expect(glideTarget()).toBeNull();
     setShell({ menuOpen: false });
+    setShell({ covered: true }); // the bubble flood hides the page: it is about to change
+    expect(press('ArrowDown').defaultPrevented).toBe(false);
+    expect(glideTarget()).toBeNull();
+    setShell({ covered: false });
 
     for (const tag of ['input', 'textarea', 'select', 'button']) {
       const el = document.createElement(tag);
