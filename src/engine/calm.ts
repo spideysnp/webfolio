@@ -32,7 +32,12 @@ export const useCalm = (): boolean => useSyncExternalStore(subscribe, isCalm, is
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target.isContentEditable;
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.isContentEditable
+  );
 }
 
 function onKey(e: KeyboardEvent) {
@@ -46,20 +51,31 @@ function onSystemChange(e: MediaQueryListEvent) {
   setCalm(e.matches);
 }
 
+// Safari < 14 only has the deprecated addListener/removeListener.
+function watch(list: MediaQueryList) {
+  if (typeof list.addEventListener === 'function') list.addEventListener('change', onSystemChange);
+  else list.addListener?.(onSystemChange);
+}
+
+function unwatch(list: MediaQueryList) {
+  if (typeof list.removeEventListener === 'function') list.removeEventListener('change', onSystemChange);
+  else list.removeListener?.(onSystemChange);
+}
+
 /** Idempotent; call once before first paint (e.g. in main.tsx). */
 export function initCalm(): void {
   if (initialised) return;
   initialised = true;
   mq = typeof window.matchMedia === 'function' ? window.matchMedia(QUERY) : undefined;
   setCalm(mq?.matches ?? false);
-  mq?.addEventListener?.('change', onSystemChange);
+  if (mq) watch(mq);
   window.addEventListener('keydown', onKey);
 }
 
 /** Test hook: unbind listeners and return to the not-calm, uninitialised state. */
 export function __resetForTests(): void {
   window.removeEventListener('keydown', onKey);
-  mq?.removeEventListener?.('change', onSystemChange);
+  if (mq) unwatch(mq);
   mq = undefined;
   initialised = false;
   calm = false;

@@ -27,8 +27,6 @@ export function inViewOf(box: SectionBox, sy: number, vh: number, margin = 0): b
   return box.top + box.h > sy - margin && box.top < sy + vh + margin;
 }
 
-export const layout = { sy: 0, vw: 0, vh: 0, docH: 0 };
-
 const elements = new Map<string, HTMLElement>();
 const boxes = new Map<string, SectionBox>();
 const resizeSubs = new Set<(live: boolean) => void>();
@@ -38,6 +36,7 @@ let liveFrame = 0;
 let liveFramePending = false;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let listening = false;
+let bodyObserver: ResizeObserver | undefined;
 
 /** Document-relative top, summed up the offsetParent chain. */
 function docTop(el: HTMLElement): number {
@@ -74,6 +73,9 @@ function handleResize() {
   clearTimeout(settleTimer);
   settleTimer = setTimeout(() => {
     settleTimer = undefined;
+    // A live frame still pending (e.g. a background tab) must not land after live=false.
+    if (liveFramePending) cancelAnimationFrame(liveFrame);
+    liveFramePending = false;
     emit(false);
   }, RESIZE_SETTLE_MS);
 }
@@ -82,6 +84,12 @@ function listen() {
   if (listening) return;
   listening = true;
   window.addEventListener('resize', handleResize, { passive: true });
+  // Sections can change height without a window resize (font swap, images loading).
+  if (typeof ResizeObserver === 'function') {
+    bodyObserver = new ResizeObserver(() => measure());
+    bodyObserver.observe(document.body);
+  }
+  measure();
 }
 
 export function register(id: string, el: HTMLElement): () => void {
@@ -95,10 +103,18 @@ export function register(id: string, el: HTMLElement): () => void {
   };
 }
 
-export const box = (id: string): SectionBox => boxes.get(id) ?? EMPTY;
-export const pinProgress = (id: string): number => pinProgressOf(box(id), layout.sy, layout.vh);
-export const enterProgress = (id: string): number => enterProgressOf(box(id), layout.sy, layout.vh);
-export const inView = (id: string, margin = 0): boolean => inViewOf(box(id), layout.sy, layout.vh, margin);
+export function box(id: string): SectionBox {
+  return boxes.get(id) ?? EMPTY;
+}
+export function pinProgress(id: string): number {
+  return pinProgressOf(box(id), layout.sy, layout.vh);
+}
+export function enterProgress(id: string): number {
+  return enterProgressOf(box(id), layout.sy, layout.vh);
+}
+export function inView(id: string, margin = 0): boolean {
+  return inViewOf(box(id), layout.sy, layout.vh, margin);
+}
 
 /** `cb(true)` on the next frame while resizing, then `cb(false)` once, 200 ms after resizing stops. Layout is re-measured before each call. */
 export function onResize(cb: (live: boolean) => void): () => void {
@@ -109,10 +125,27 @@ export function onResize(cb: (live: boolean) => void): () => void {
   };
 }
 
+/** The store: cached viewport values (sy is written each frame by the loop) plus its methods. */
+export const layout = {
+  sy: 0,
+  vw: 0,
+  vh: 0,
+  docH: 0,
+  measure,
+  register,
+  box,
+  pinProgress,
+  enterProgress,
+  inView,
+  onResize,
+};
+
 /** Test hook: drop all registrations, listeners and pending timers. */
 export function __resetForTests(): void {
   if (listening) window.removeEventListener('resize', handleResize);
   listening = false;
+  bodyObserver?.disconnect();
+  bodyObserver = undefined;
   if (liveFramePending) cancelAnimationFrame(liveFrame);
   liveFramePending = false;
   clearTimeout(settleTimer);

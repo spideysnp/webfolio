@@ -63,4 +63,45 @@ describe('calm mode', () => {
     act(() => setCalm(true));
     expect(result.current).toBe(true);
   });
+
+  it('without matchMedia it starts not calm and does not throw', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    expect(() => initCalm()).not.toThrow();
+    expect(isCalm()).toBe(false);
+  });
+
+  it('follows a system change event', () => {
+    let listener: ((e: MediaQueryListEvent) => void) | undefined;
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: false,
+      media,
+      addEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => (listener = fn),
+      removeEventListener: () => {},
+    }));
+    initCalm();
+    listener!({ matches: true } as MediaQueryListEvent);
+    expect(isCalm()).toBe(true);
+  });
+
+  it('falls back to addListener on old browsers', () => {
+    let listener: ((e: MediaQueryListEvent) => void) | undefined;
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: false,
+      media,
+      addListener: (fn: (e: MediaQueryListEvent) => void) => (listener = fn),
+      removeListener: () => {},
+    }));
+    initCalm();
+    listener!({ matches: true } as MediaQueryListEvent);
+    expect(isCalm()).toBe(true);
+  });
+
+  it('M typed in a select does not toggle', () => {
+    stubReducedMotion(false);
+    initCalm();
+    const select = document.createElement('select');
+    document.body.append(select);
+    pressM(select);
+    expect(isCalm()).toBe(false);
+  });
 });

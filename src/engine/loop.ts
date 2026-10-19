@@ -16,8 +16,23 @@ function frame(t: number) {
   if (tasks.size === 0) return;
   layout.sy = window.scrollY;
   const snapshot = [...tasks];
-  for (const task of snapshot) task.read?.();
-  for (const task of snapshot) if (tasks.has(task)) task.write(t);
+  // Each task is isolated: one that throws is reported and the shared loop keeps running.
+  for (const task of snapshot) {
+    if (!task.read || !tasks.has(task)) continue;
+    try {
+      task.read();
+    } catch (err) {
+      console.error('[engine/loop] frame task read failed', err);
+    }
+  }
+  for (const task of snapshot) {
+    if (!tasks.has(task)) continue;
+    try {
+      task.write(t);
+    } catch (err) {
+      console.error('[engine/loop] frame task write failed', err);
+    }
+  }
   if (tasks.size > 0) request();
 }
 

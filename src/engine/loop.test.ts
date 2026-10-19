@@ -54,4 +54,25 @@ describe('frame loop', () => {
     tick();
     expect(requests).toBe(3);
   });
+
+  it('skips the read of a task unsubscribed earlier in the same read phase', () => {
+    const read2 = vi.fn();
+    let off2 = () => {};
+    addFrameTask({ read: () => off2(), write: () => {} });
+    off2 = addFrameTask({ read: read2, write: () => {} });
+    tick();
+    expect(read2).not.toHaveBeenCalled();
+  });
+
+  it('keeps running other tasks when one throws', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const write = vi.fn();
+    addFrameTask({ write: () => { throw new Error('boom'); } });
+    addFrameTask({ write });
+    tick();
+    tick();
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
 });
