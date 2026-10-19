@@ -1,0 +1,209 @@
+import { setCalm } from '../engine/calm';
+import { setShell } from './shellState';
+import { cancelGlide, glideTarget, glideTo, homeStops, contactStops, nextStop, nudgeTarget, startScroll } from './scroll';
+
+const b = { hero: { top: 0, h: 800 }, about: { top: 800, h: 1760 }, pipeline: { top: 2560, h: 3200 }, talk: { top: 5760, h: 1600 } };
+
+let frames: FrameRequestCallback[] = [];
+let now = 0;
+const tickAt = (t: number) => {
+  now = t;
+  const due = frames;
+  frames = [];
+  for (const f of due) f(t);
+};
+let scrollTo: ReturnType<typeof vi.fn>;
+const lastTop = () => (scrollTo.mock.calls.at(-1)?.[0] as ScrollToOptions | undefined)?.top;
+
+beforeEach(() => {
+  frames = [];
+  now = 0;
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  scrollTo = vi.fn();
+  window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('stops (pure)', () => {
+  it('homeStops: section tops, hold ends and the pipeline thirds', () => {
+    expect(homeStops(b, 800)).toEqual([0, 800, 1760, 2560, 3360, 4160, 4960, 5760, 6560]);
+  });
+
+  it('homeStops collapses to [0] when nothing is measured', () => {
+    const z = { top: 0, h: 0 };
+    expect(homeStops({ hero: z, about: z, pipeline: z, talk: z }, 800)).toEqual([0]);
+  });
+
+  it('contactStops: the top, then the music; a missing section is no stop', () => {
+    expect(contactStops(900)).toEqual([0, 900]);
+    expect(contactStops(0)).toEqual([0]);
+  });
+
+  it('nextStop finds the first stop beyond 4 px', () => {
+    expect(nextStop([0, 800, 1760], 0, 1)).toBe(800);
+    expect(nextStop([0, 800, 1760], 802, 1)).toBe(1760); // within 4 px counts as "at" the stop
+    expect(nextStop([0, 800], 0, -1)).toBeNull();
+    expect(nextStop([0, 800, 1760], 1760, -1)).toBe(800);
+  });
+
+  it('nudgeTarget carries on between two sections', () => {
+    expect(nudgeTarget(b, 2000, 800, 1)).toBe(2560); // between About's hold end (1760) and Pipeline
+    expect(nudgeTarget(b, 2000, 800, -1)).toBe(1760);
+    expect(nudgeTarget(b, 1000, 800, 1)).toBeNull(); // inside About's hold
+  });
+});
+
+describe('glides', () => {
+  it('a key glide lasts min(1450, 780 + d*0.26) ms', () => {
+    glideTo(2000, 'key');
+    expect(glideTarget()).toBe(2000);
+    tickAt(16);
+    tickAt(650);
+    const mid = lastTop()!;
+    expect(mid).toBeGreaterThan(1000); // ease-out: past halfway at the halfway time
+    expect(mid).toBeLessThan(2000);
+    tickAt(1299);
+    expect(lastTop()).toBeLessThan(2000);
+    expect(glideTarget()).toBe(2000);
+    tickAt(1300);
+    expect(lastTop()).toBe(2000);
+    expect(glideTarget()).toBeNull();
+    expect(scrollTo.mock.calls.at(-1)?.[0]).toEqual({ top: 2000, behavior: 'instant' });
+  });
+
+  it('a nudge glide lasts 950 + d*0.75 ms with an in-out ease', () => {
+    glideTo(400, 'nudge'); // d = 400 → 1250 ms
+    tickAt(100);
+    expect(lastTop()).toBeLessThan(20); // in-out: slow start
+    tickAt(1249);
+    expect(glideTarget()).toBe(400);
+    tickAt(1250);
+    expect(lastTop()).toBe(400);
+    expect(glideTarget()).toBeNull();
+  });
+
+  it('a jump is a single immediate scrollTo', () => {
+    glideTo(1234, 'jump');
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 1234, behavior: 'instant' });
+    expect(glideTarget()).toBeNull();
+    expect(frames).toHaveLength(0);
+  });
+
+  it('calm makes every glide instant', () => {
+    setCalm(true);
+    glideTo(2000, 'key');
+    expect(scrollTo).toHaveBeenCalledWith({ top: 2000, behavior: 'instant' });
+    glideTo(500, 'nudge');
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(lastTop()).toBe(500);
+    expect(glideTarget()).toBeNull();
+  });
+
+  it('cancelGlide stops a running glide', () => {
+    glideTo(2000, 'key');
+    tickAt(100);
+    cancelGlide();
+    const calls = scrollTo.mock.calls.length;
+    tickAt(200);
+    expect(scrollTo.mock.calls.length).toBe(calls);
+    expect(glideTarget()).toBeNull();
+  });
+
+  it('a wheel event cancels a running glide', () => {
+    const stop = startScroll(() => '/');
+    glideTo(2000, 'key');
+    tickAt(100);
+    window.dispatchEvent(new WheelEvent('wheel'));
+    expect(glideTarget()).toBeNull();
+    const calls = scrollTo.mock.calls.length;
+    tickAt(200);
+    expect(scrollTo.mock.calls.length).toBe(calls);
+    stop();
+  });
+
+  it('a pointerdown cancels a running glide', () => {
+    const stop = startScroll(() => '/');
+    glideTo(2000, 'key');
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(glideTarget()).toBeNull();
+    stop();
+  });
+});
+
+describe('section nudge watcher', () => {
+  let scrollY = 0;
+  const scrollToY = (y: number) => {
+    scrollY = y;
+    window.dispatchEvent(new Event('scroll'));
+  };
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    scrollY = 0;
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const { layout } = await import('../engine/layout');
+    for (const [id, box] of Object.entries(b)) {
+      const el = document.createElement('section');
+      Object.defineProperty(el, 'offsetTop', { value: box.top });
+      Object.defineProperty(el, 'offsetHeight', { value: box.h });
+      layout.register(id, el);
+    }
+    layout.measure();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('on Home, 240 ms after stopping between sections, glides on the way you were scrolling', () => {
+    const stop = startScroll(() => '/');
+    scrollToY(1900);
+    scrollToY(2000);
+    vi.advanceTimersByTime(239);
+    expect(glideTarget()).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(glideTarget()).toBe(2560);
+    stop();
+  });
+
+  it('scrolling up nudges back to the hold end', () => {
+    const stop = startScroll(() => '/');
+    scrollToY(2100);
+    scrollToY(2000);
+    vi.advanceTimersByTime(240);
+    expect(glideTarget()).toBe(1760);
+    stop();
+  });
+
+  it('is off away from Home, when calm, with the menu open, or while the scrollbar is held', async () => {
+    const { setScrollbarHeld } = await import('./scroll');
+    let page = '/contact';
+    const stop = startScroll(() => page);
+    const tryNudge = () => {
+      scrollToY(1900);
+      scrollToY(2000);
+      vi.advanceTimersByTime(300);
+      return glideTarget();
+    };
+    expect(tryNudge()).toBeNull();
+    page = '/';
+    setCalm(true);
+    expect(tryNudge()).toBeNull();
+    setCalm(false);
+    setShell({ menuOpen: true });
+    expect(tryNudge()).toBeNull();
+    setShell({ menuOpen: false, covered: true });
+    expect(tryNudge()).toBeNull();
+    setShell({ covered: false });
+    setScrollbarHeld(true);
+    expect(tryNudge()).toBeNull();
+    setScrollbarHeld(false);
+    expect(tryNudge()).toBe(2560);
+    stop();
+  });
+});

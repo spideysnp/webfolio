@@ -1,15 +1,32 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import Contact from './pages/Contact';
 import Home from './pages/Home';
 import Projects from './pages/Projects';
 import CalmBadge from './shell/CalmBadge';
+import { startKeyboard } from './shell/keyboard';
+import { cancelGlide, startScroll } from './shell/scroll';
 import TopBar from './shell/TopBar';
 
 function Shell() {
   const { pathname } = useLocation();
+  // The scroll and keyboard controllers read the page through a ref, so they start once.
+  const page = useRef(pathname);
+  useEffect(() => {
+    page.current = pathname;
+  }, [pathname]);
+  useEffect(() => {
+    const getPage = () => page.current;
+    const stopScroll = startScroll(getPage);
+    const stopKeyboard = startKeyboard(getPage);
+    return () => {
+      stopKeyboard();
+      stopScroll();
+    };
+  }, []);
   // A new page starts at the top, not at the previous page's scroll position.
   useEffect(() => {
+    cancelGlide();
     window.scrollTo(0, 0);
   }, [pathname]);
   return (

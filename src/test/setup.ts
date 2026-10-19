@@ -4,6 +4,8 @@ import { __resetForTests as resetCanvas } from '../engine/canvas';
 import { __resetForTests as resetLayout } from '../engine/layout';
 import { __resetForTests as resetLoop } from '../engine/loop';
 import { __resetForTests as resetSfx } from '../engine/sfx';
+import { __resetForTests as resetKeyboard } from '../shell/keyboard';
+import { __resetForTests as resetScroll } from '../shell/scroll';
 import { __resetForTests as resetShell } from '../shell/shellState';
 
 // jsdom does not implement scrolling; keep calls quiet in tests.
@@ -38,4 +40,6 @@ afterEach(() => {
   resetCanvas();
   resetSfx();
   resetShell();
+  resetScroll();
+  resetKeyboard();
 });
