@@ -191,6 +191,8 @@ export default function TopBar() {
           <NavLink
             key={to}
             to={to}
+            // Clicking the page you're already headed to (say, twice during a flood) adds no history entry.
+            replace={pathname === to}
             end={end}
             data-cursor={label.toLowerCase()}
             ref={(el) => {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import Contact from './pages/Contact';
 import Home from './pages/Home';
@@ -55,8 +55,10 @@ function Shell() {
 export function AppRoutes() {
   const { pathname: target } = useLocation();
   const shown = useShownLocation();
-  return (
-    <TargetPathContext.Provider value={target}>
+  // The routes element changes only at the swap; a target change (mid-flood) just updates the context.
+  // (Routes itself still reads the router's location context, so it re-renders, but with the same shown location.)
+  const routes = useMemo(
+    () => (
       <Routes location={shown}>
         <Route element={<Shell />}>
           <Route index element={<Home />} />
@@ -66,8 +68,10 @@ export function AppRoutes() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
-    </TargetPathContext.Provider>
+    ),
+    [shown],
   );
+  return <TargetPathContext.Provider value={target}>{routes}</TargetPathContext.Provider>;
 }
 
 export default function App() {

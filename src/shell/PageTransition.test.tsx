@@ -5,11 +5,16 @@ import { AppRoutes } from '../App';
 import { setCalm } from '../engine/calm';
 import { sfxPlay } from '../engine/sfx';
 import { getShell, setShell } from './shellState';
+import { paintFlood } from './wipe';
 
 vi.mock('../engine/sfx', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../engine/sfx')>()),
   sfxPlay: vi.fn(),
 }));
+vi.mock('./wipe', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./wipe')>();
+  return { ...real, paintFlood: vi.fn(real.paintFlood) };
+});
 
 // A frame queue we drive by hand: frame(t) runs whatever is waiting with timestamp t.
 let queue: FrameRequestCallback[] = [];
@@ -57,6 +62,7 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ctx) as never);
   vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
   vi.mocked(sfxPlay).mockClear();
+  vi.mocked(paintFlood).mockReset(); // back to the real painter, calls cleared
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -140,4 +146,52 @@ it('plays the transition sound once per flood, cut at 2.3 s', () => {
   for (let t = 0; t <= 1200; t += 50) frame(t);
   go('/');
   expect(sfxPlay).toHaveBeenCalledTimes(2);
+});
+
+it('a drawing error does not freeze navigation: the page still swaps and the overlay clears', () => {
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(paintFlood).mockImplementation(() => {
+    throw new Error('no canvas today');
+  });
+  renderAt('/');
+  go('/contact');
+  for (let t = 0; t <= 1200; t += 50) frame(t);
+  expect(onContact()).toBe(true);
+  expect(getShell().covered).toBe(false);
+  expect(canvas()?.style.display).toBe('none');
+  expect(err).toHaveBeenCalled();
+});
+
+it('calm turned on mid-flood swaps on the next frame and ends the flood without painting again', () => {
+  renderAt('/');
+  go('/contact');
+  frame(0);
+  frame(100);
+  const painted = vi.mocked(paintFlood).mock.calls.length;
+  expect(painted).toBeGreaterThan(0);
+  setCalm(true);
+  frame(150);
+  expect(onContact()).toBe(true);
+  expect(getShell().covered).toBe(false);
+  expect(canvas()?.style.display).toBe('none');
+  frame(200);
+  expect(vi.mocked(paintFlood).mock.calls.length).toBe(painted);
+});
+
+it('unmounting mid-flood hides the overlay, clears covered, and updates nothing afterwards', () => {
+  const err = vi.spyOn(console, 'error');
+  const { unmount } = renderAt('/');
+  go('/contact');
+  frame(0);
+  frame(450);
+  expect(getShell().covered).toBe(true);
+  const cv = canvas();
+  const painted = vi.mocked(paintFlood).mock.calls.length;
+  unmount();
+  expect(cv?.style.display).toBe('none');
+  expect(getShell().covered).toBe(false);
+  for (let t = 500; t <= 1200; t += 50) frame(t);
+  expect(vi.mocked(paintFlood).mock.calls.length).toBe(painted);
+  expect(getShell().covered).toBe(false);
+  expect(err).not.toHaveBeenCalled();
 });

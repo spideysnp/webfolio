@@ -32,6 +32,8 @@ type Run = {
   bubs: Bubble[];
   W: number;
   H: number;
+  /** The canvas this flood shows on (hidden again when it ends, even if PageTransition is gone). */
+  cv: HTMLCanvasElement | null;
   g: CanvasRenderingContext2D | null;
   /** The loop time of the flood's first frame. */
   t0: number | undefined;
@@ -59,8 +61,8 @@ function createFlood(initial: Location, show: (to: Location) => void) {
   const end = () => {
     if (!run) return;
     run.stop();
+    if (run.cv) run.cv.style.display = 'none';
     run = null;
-    if (canvasEl) canvasEl.style.display = 'none';
     setShell({ covered: false });
   };
 
@@ -82,13 +84,21 @@ function createFlood(initial: Location, show: (to: Location) => void) {
         prepaintWipeBubbles();
       }
     }
-    const r: Run = { bubs: makeFlood(W, H), W, H, g, t0: undefined, swapped: false, hides: false, stop: () => {} };
+    const r: Run = { bubs: makeFlood(W, H), W, H, cv, g, t0: undefined, swapped: false, hides: false, stop: () => {} };
     r.stop = addFrameTask({
       write: (t) => {
+        if (run !== r) return;
+        // Calm switched on mid-flood: finish at once.
+        if (isCalm()) {
+          r.swapped = true;
+          swap(latest);
+          end();
+          return;
+        }
         if (r.t0 === undefined) r.t0 = t;
         const e = t - r.t0;
         const f = floodFrame(e, r.H);
-        if (r.g) paintFlood(r.g, r.bubs, e, r.W, r.H);
+        // State first, drawing last: a drawing error can never stop the swap or leave the screen covered.
         r.hides = f.hides;
         setShell({ covered: f.hides });
         // Keyed to time, so a late frame can never skip the swap.
@@ -96,7 +106,19 @@ function createFlood(initial: Location, show: (to: Location) => void) {
           r.swapped = true;
           swap(latest);
         }
-        if (f.done) end();
+        if (f.done) {
+          end();
+          return;
+        }
+        if (!r.g) return;
+        try {
+          paintFlood(r.g, r.bubs, e, r.W, r.H);
+        } catch (err) {
+          // Stop drawing (and drop the half-drawn frame); the flood still times out and swaps.
+          console.error('[PageTransition] flood paint failed', err);
+          r.g = null;
+          if (r.cv) r.cv.style.display = 'none';
+        }
       },
     });
     run = r;
