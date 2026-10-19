@@ -1,0 +1,427 @@
+/**
+ * The menu (mockup "MENU"): a round glass button whose two lines turn into an
+ * X, and a panel where two white panes close in from top and bottom, then a
+ * numbered list rises row by row beside a preview and the page map. The pane,
+ * row and body timings are CSS transitions on `#menu.open` (so calm's
+ * zero-duration rules make them instant); the scrollbar ↔ map flight is in
+ * mapFly.ts. Picking a place jumps there behind the panes, glides the map's
+ * knob and green to it, then closes.
+ */
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
+import { useHref, useLocation, useNavigate } from 'react-router-dom';
+import { site } from '../content/site';
+import { isCalm } from '../engine/calm';
+import { layout } from '../engine/layout';
+import { addFrameTask } from '../engine/loop';
+import { clamp, lerp } from '../engine/math';
+import { cancelFly, morphClose, morphOpen, resetFly, type FlyParts } from './mapFly';
+import {
+  fillLine,
+  HOME_IDS,
+  homeHeights,
+  MAP_NAMES,
+  mapSegments,
+  mapValues,
+  MENU_ITEMS,
+  MENU_SUB,
+  MENU_TITLE,
+  pageKey,
+  type MapSeg,
+  type MapValues,
+} from './menuModel';
+import { cancelGlide, glideTo } from './scroll';
+import { getShell, setShell, useShell } from './shellState';
+
+/** The panes have met this long after opening: the page underneath can skip its frame work. */
+const COVER_MS = 760;
+/** The map's knob and green glide to a chosen place over this long (ease in-out quad), then the menu closes. */
+const GLIDE_MS = 850;
+const CLOSE_AFTER_GLIDE_MS = 60;
+/** Frames to wait for Home's sections to be measured after navigating there from another page. */
+const HOME_WAIT_FRAMES = 60;
+
+const easeInOutQuad = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+const vh = () => layout.vh || window.innerHeight;
+const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export default function Menu() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { menuOpen: open } = useShell();
+  const page = pageKey(pathname);
+  const hrefs: Record<string, string> = { '/': useHref('/'), '/projects': useHref('/projects'), '/contact': useHref('/contact') };
+
+  const [here, setHere] = useState(0);
+  const [prev, setPrev] = useState(0);
+
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const colRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const youRef = useRef<HTMLDivElement>(null);
+  const readRef = useRef<HTMLDivElement>(null);
+  const sideRef = useRef<HTMLDivElement>(null);
+  const prevRef = useRef<HTMLDivElement>(null);
+  const segRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+
+  const pageRef = useRef(page);
+  const navRef = useRef(navigate);
+  const geo = useRef<MapSeg[]>([]);
+  /** The page the map was last drawn for. */
+  const mapPage = useRef(page);
+  const busy = useRef(false);
+  const timers = useRef<{ cover?: ReturnType<typeof setTimeout>; close?: ReturnType<typeof setTimeout> }>({});
+  const tasks = useRef<{ glide?: () => void; wait?: () => void }>({});
+
+  useLayoutEffect(() => {
+    pageRef.current = page;
+    navRef.current = navigate;
+  });
+
+  // ------------------------------------------------------------ the map (imperative: no re-render per glide frame)
+
+  const segEls = () => segRefs.current.filter((s): s is HTMLDivElement => !!s);
+  const homeH = () => homeHeights(HOME_IDS.map((id) => layout.box(id).h), vh());
+  const valuesFor = (pg: string): MapValues => mapValues(pg, geo.current, homeH(), layout.sy, vh(), layout.docH);
+
+  const applyMap = (v: MapValues, pg: string) => {
+    segEls().forEach((s, i) => s.style.setProperty('--f', v.f[i].toFixed(3)));
+    if (youRef.current) youRef.current.style.top = `${v.youY}px`;
+    if (readRef.current) readRef.current.textContent = v.read;
+    mapPage.current = pg;
+  };
+
+  const buildMap = (pg: string): MapValues => {
+    const map = mapRef.current;
+    map?.classList.remove('mcollapse');
+    geo.current = mapSegments(map?.clientHeight ?? 0, homeH());
+    segEls().forEach((s, i) => {
+      s.style.top = `${geo.current[i].top}px`;
+      s.style.height = `${geo.current[i].h}px`;
+    });
+    const v = valuesFor(pg);
+    applyMap(v, pg);
+    return v;
+  };
+
+  const parts = (): FlyParts | null => {
+    const menu = menuRef.current, col = colRef.current, map = mapRef.current, you = youRef.current;
+    if (!menu || !col || !map || !you) return null;
+    return { menu, col, map, you, segs: segEls(), geo: geo.current, page: pageRef.current };
+  };
+
+  const stopTasks = () => {
+    tasks.current.glide?.();
+    tasks.current.wait?.();
+    tasks.current = {};
+  };
+
+  // ------------------------------------------------------------ open / close
+
+  const openMenu = () => {
+    if (getShell().menuOpen) return;
+    clearTimeout(timers.current.close);
+    stopTasks();
+    busy.current = false;
+    cancelGlide();
+    layout.measure();
+    const v = buildMap(pageRef.current);
+    setHere(v.here);
+    setPrev(v.here);
+    const calm = isCalm();
+    setShell({ menuOpen: true, menuCovering: calm });
+    clearTimeout(timers.current.cover);
+    if (!calm) {
+      timers.current.cover = setTimeout(() => {
+        if (getShell().menuOpen) setShell({ menuCovering: true });
+      }, COVER_MS);
+    }
+    const p = parts();
+    if (p) morphOpen(p);
+  };
+
+  const closeMenu = () => {
+    if (!getShell().menuOpen) return;
+    clearTimeout(timers.current.cover);
+    clearTimeout(timers.current.close);
+    stopTasks();
+    busy.current = false;
+    // Jumped to another page from the menu? Redraw the map for it, so what flies back matches the scrollbar.
+    if (mapPage.current !== pageRef.current) buildMap(pageRef.current);
+    setShell({ menuOpen: false, menuCovering: false });
+    const p = parts();
+    if (p) morphClose(p, () => getShell().menuOpen);
+    // Focus goes back to the button unless it already moved somewhere outside the panel.
+    const a = document.activeElement;
+    if (!a || a === document.body || menuRef.current?.contains(a)) btnRef.current?.focus({ preventScroll: true });
+  };
+
+  /** The knob and the end of the green glide together as one bar to where you're going, then the menu closes. */
+  const glideMapThenClose = (pg: string) => {
+    const v = valuesFor(pg);
+    const you = youRef.current;
+    const segs = segEls();
+    const y0 = (you && parseFloat(you.style.top)) || v.youY;
+    const f0 = fillLine(segs.map((s) => parseFloat(s.style.getPropertyValue('--f')) || 0), geo.current);
+    const f1 = fillLine(v.f, geo.current);
+    if (readRef.current) readRef.current.textContent = v.read;
+    segs.forEach((s) => (s.style.transition = 'none'));
+    const done = () => {
+      tasks.current.glide?.();
+      tasks.current.glide = undefined;
+      applyMap(v, pg);
+      segs.forEach((s) => (s.style.transition = ''));
+      if (isCalm()) closeMenu();
+      else timers.current.close = setTimeout(closeMenu, CLOSE_AFTER_GLIDE_MS);
+    };
+    if (isCalm() || (Math.abs(v.youY - y0) < 1 && Math.abs(f1 - f0) < 1)) return done();
+    let elapsed = 0;
+    tasks.current.glide = addFrameTask({
+      write: (_t, dt) => {
+        elapsed += dt;
+        const k = easeInOutQuad(Math.min(1, elapsed / GLIDE_MS));
+        const fl = lerp(f0, f1, k);
+        if (you) you.style.top = `${lerp(y0, v.youY, k)}px`;
+        geo.current.forEach((g, i) => segs[i]?.style.setProperty('--f', clamp((fl - g.top) / Math.max(1e-6, g.h), 0, 1).toFixed(4)));
+        if (k >= 1) done();
+      },
+    });
+  };
+
+  /** Run `cb` once Home's section `id` is measured (it mounts after the route change), or after ~1 s regardless. */
+  const whenMeasured = (id: string, cb: () => void) => {
+    let frames = 0;
+    tasks.current.wait = addFrameTask({
+      write: () => {
+        if (layout.box(id).h <= 0 && ++frames < HOME_WAIT_FRAMES) return;
+        tasks.current.wait?.();
+        tasks.current.wait = undefined;
+        cb();
+      },
+    });
+  };
+
+  const choose = (i: number) => {
+    if (!getShell().menuOpen || busy.current) return;
+    busy.current = true;
+    const go = MENU_ITEMS[i].go;
+    const from = pageRef.current;
+    if (go.startsWith('/')) {
+      // The panes already cover the screen: no flood.
+      if (from !== go) {
+        setShell({ skipNextFlood: true });
+        navRef.current(go);
+      }
+      glideMapThenClose(go);
+      return;
+    }
+    // A Home section: jump there instantly behind the panes.
+    const jump = () => {
+      layout.measure();
+      const top = layout.box(go).top;
+      glideTo(top, 'jump');
+      layout.sy = top;
+      glideMapThenClose('/');
+    };
+    if (from === '/') jump();
+    else {
+      setShell({ skipNextFlood: true });
+      navRef.current('/');
+      whenMeasured(go, jump);
+    }
+  };
+
+  const onItemClick = (e: ReactMouseEvent<HTMLAnchorElement>, i: number) => {
+    // Let the browser have modified clicks (new tab, new window).
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    choose(i);
+  };
+
+  // ------------------------------------------------------------ effects
+
+  // Esc closes; Tab cycles through the menu and its close button only. Focus moves in on open.
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  useLayoutEffect(() => {
+    keyRef.current = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMenu();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const menu = menuRef.current, btn = btnRef.current;
+      if (!menu || !btn) return;
+      const els = [btn, ...menu.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const at = els.indexOf(document.activeElement as HTMLElement);
+      const n = els.length;
+      const next = at < 0 ? (e.shiftKey ? n - 1 : 1 % n) : (at + (e.shiftKey ? -1 : 1) + n) % n;
+      e.preventDefault();
+      els[next].focus({ preventScroll: true });
+    };
+  });
+  useEffect(() => {
+    if (!open) return;
+    itemRefs.current[0]?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  // The page underneath stays put while the menu is open (React's wheel listener is passive, so bind our own).
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (!menu) return;
+    const block = (e: WheelEvent) => {
+      if (getShell().menuOpen) e.preventDefault();
+    };
+    menu.addEventListener('wheel', block, { passive: false });
+    return () => menu.removeEventListener('wheel', block);
+  }, []);
+
+  // Line the preview up with its map segment.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const seg = segRefs.current[prev], side = sideRef.current, pv = prevRef.current;
+    if (!seg || !side || !pv) return;
+    const sr = seg.getBoundingClientRect(), s = side.getBoundingClientRect();
+    pv.style.top = `${sr.top + sr.height / 2 - s.top - pv.offsetHeight / 2}px`;
+  }, [open, prev]);
+
+  // Unmount: nothing left running, the scrollbar back, the flags down.
+  useEffect(() => {
+    const t = timers.current, k = tasks.current;
+    return () => {
+      clearTimeout(t.cover);
+      clearTimeout(t.close);
+      k.glide?.();
+      k.wait?.();
+      cancelFly();
+      resetFly();
+      setShell({ menuOpen: false, menuCovering: false });
+    };
+  }, []);
+
+  return (
+    <>
+      <button
+        id="menuBtn"
+        ref={btnRef}
+        type="button"
+        className={open ? 'open' : undefined}
+        data-cursor={open ? 'close' : 'menu'}
+        data-bubbly=""
+        aria-label={open ? 'Close menu' : 'Open menu'}
+        aria-expanded={open}
+        aria-controls="menu"
+        onClick={() => (getShell().menuOpen ? closeMenu() : openMenu())}
+      >
+        <i aria-hidden="true" />
+        <i aria-hidden="true" />
+      </button>
+      <div
+        id="menu"
+        ref={menuRef}
+        className={open ? 'open' : undefined}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+        aria-hidden={!open}
+        inert={!open}
+      >
+        <div className="mpane top" />
+        <div className="mpane bot" />
+        {/* The map repeats the list for the eye; screen readers get the list. Its classes (show, mhide, mcollapse; not Tailwind's hidden/collapse utilities) are set by mapFly.ts. */}
+        <div className="mmapcol" ref={colRef} aria-hidden="true">
+          <small>PAGE MAP</small>
+          <div className="mmap" ref={mapRef}>
+            {MAP_NAMES.map((name, i) => (
+              <div
+                key={name}
+                ref={(el) => {
+                  segRefs.current[i] = el;
+                }}
+                className={i === prev ? 'mseg hov' : 'mseg'}
+                data-cursor={name}
+                data-boxable=""
+                style={{ '--j': 5 - i } as CSSProperties}
+                onPointerEnter={() => setPrev(i)}
+                onClick={() => choose(i)}
+              />
+            ))}
+            <div className="you" ref={youRef} />
+          </div>
+          <div className="mread" ref={readRef} />
+        </div>
+        <div className="mbody">
+          <div className="mhead">
+            <span>
+              <b>(06)</b>&nbsp; Menu
+            </span>
+            <span>Esc to close</span>
+          </div>
+          <ol>
+            {MENU_ITEMS.map((m, i) => (
+              <li key={m.go}>
+                <a
+                  ref={(el) => {
+                    itemRefs.current[i] = el;
+                  }}
+                  className={i === here ? 'mi here' : 'mi'}
+                  href={hrefs[m.go.startsWith('/') ? m.go : '/']}
+                  data-cursor="go to"
+                  aria-current={i === here ? 'location' : undefined}
+                  style={{ '--i': i } as CSSProperties}
+                  onPointerEnter={() => setPrev(i)}
+                  onFocus={() => setPrev(i)}
+                  onClick={(e) => onItemClick(e, i)}
+                >
+                  <span className="n">{m.n}</span>
+                  <span className="t">{m.title}</span>
+                  <em>{m.em}</em>
+                </a>
+              </li>
+            ))}
+          </ol>
+          <div className="mside" ref={sideRef}>
+            <div className="mprev" ref={prevRef}>
+              <div className="txt">
+                <small>{`${String(prev + 1).padStart(2, '0')} · ${MAP_NAMES[prev]}`}</small>
+                <b>{MENU_TITLE[prev]}</b>
+                <p>{MENU_SUB[prev]}</p>
+              </div>
+              <i />
+            </div>
+          </div>
+          <div className="mfoot">
+            <div>
+              <small>Say hello</small>
+              <a className="mmail" href={`mailto:${site.email}`} data-cursor="write to me">
+                {site.email}
+              </a>
+            </div>
+            <div>
+              <small>Elsewhere</small>
+              <div className="msoc">
+                <a href={site.github} target="_blank" rel="noopener noreferrer" data-cursor="open">
+                  GitHub ↗
+                </a>
+                <a href={site.linkedin} target="_blank" rel="noopener noreferrer" data-cursor="open">
+                  LinkedIn ↗
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

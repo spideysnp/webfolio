@@ -6,6 +6,7 @@ import Projects from './pages/Projects';
 import CalmBadge from './shell/CalmBadge';
 import Cursor from './shell/Cursor';
 import { startKeyboard } from './shell/keyboard';
+import Menu from './shell/Menu';
 import { cancelGlide, startScroll } from './shell/scroll';
 import Scrollbar from './shell/Scrollbar';
 import { PAGE_CONTENT_ID } from './shell/scrollbarModel';
@@ -35,6 +36,7 @@ function Shell() {
   return (
     <>
       <TopBar />
+      <Menu />
       <div id={PAGE_CONTENT_ID}>
         <Outlet />
       </div>
