@@ -1,4 +1,4 @@
-import { BOXABLE, BUBBLY, NEAR, boxable, framePad, pickTarget, tagText } from './cursorTarget';
+import { BOXABLE, BUBBLY, NEAR, boxable, forwardTarget, framePad, pickTarget, tagText } from './cursorTarget';
 
 const rect = (left: number, top: number, width: number, height: number) =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
@@ -66,4 +66,50 @@ it('pads tiles 12, tiny items 7, everything else 8', () => {
 it('appends a random two-decimal reading to the label', () => {
   expect(tagText('open', () => 0)).toBe('open 0.05');
   expect(tagText('open', () => 1)).toBe('open 0.95');
+});
+
+describe('forwardTarget', () => {
+  function scene() {
+    document.body.innerHTML =
+      '<a href="#" data-cursor="open"><span>in</span></a><div id="gap"><em>x</em></div><button>near</button><div tabindex="0"><b>t</b></div><label>l</label>';
+    const link = document.querySelector('a') as HTMLElement;
+    const click = (target: EventTarget | null, over: Partial<{ isTrusted: boolean; detail: number }> = {}) => ({
+      isTrusted: true,
+      detail: 1,
+      target,
+      ...over,
+    });
+    return { link, click, gap: document.querySelector('#gap em')! };
+  }
+
+  it('forwards a trusted mouse click that lands just outside the locked target', () => {
+    const { link, click, gap } = scene();
+    expect(forwardTarget(click(gap), link, false)).toBe(link);
+    expect(forwardTarget(click(document.body), link, false)).toBe(link);
+  });
+
+  it('leaves untrusted clicks alone', () => {
+    const { link, click, gap } = scene();
+    expect(forwardTarget(click(gap, { isTrusted: false }), link, false)).toBeNull();
+  });
+
+  it('leaves keyboard / assistive-tech activation (detail 0) alone', () => {
+    const { link, click, gap } = scene();
+    expect(forwardTarget(click(gap, { detail: 0 }), link, false)).toBeNull();
+  });
+
+  it('never steals a click on something interactive nearby', () => {
+    const { link, click } = scene();
+    for (const sel of ['button', '[tabindex] b', 'label'])
+      expect(forwardTarget(click(document.querySelector(sel)), link, false)).toBeNull();
+  });
+
+  it('does nothing while hidden, unlocked, or when the click is already on the target', () => {
+    const { link, click, gap } = scene();
+    expect(forwardTarget(click(gap), link, true)).toBeNull();
+    expect(forwardTarget(click(gap), null, false)).toBeNull();
+    expect(forwardTarget(click(link.querySelector('span')), link, false)).toBeNull();
+    link.remove();
+    expect(forwardTarget(click(gap), link, false)).toBeNull();
+  });
 });

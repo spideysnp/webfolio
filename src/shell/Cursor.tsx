@@ -10,13 +10,15 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useCalm } from '../engine/calm';
 import { addFrameTask } from '../engine/loop';
 import { lerp } from '../engine/math';
-import { boxable, framePad, pickTarget, tagText } from './cursorTarget';
+import { boxable, forwardTarget, framePad, pickTarget, tagText } from './cursorTarget';
 import { useShell } from './shellState';
 
 const FINE = '(hover: hover) and (pointer: fine)';
 const SIZE = 34;
 /** The mockup's lerp factors are per 60 Hz frame; scale them by dt so faster screens don't snap harder. */
 const ease = (k: number, dt: number) => 1 - (1 - k) ** (dt / 16.7);
+/** 0.1 px steps, so a settled cursor builds the same strings and skips its writes. */
+const r1 = (v: number) => Math.round(v * 10) / 10;
 
 function subscribeFine(cb: () => void) {
   const mq = typeof window.matchMedia === 'function' ? window.matchMedia(FINE) : undefined;
@@ -58,7 +60,12 @@ function CursorLayer() {
     const rectOf = (el: Element) => el.getBoundingClientRect();
     const at = (x: number, y: number) => document.elementFromPoint?.(x, y) ?? null;
 
+    // Only a mouse drives lock-on; touch or pen on a hybrid device hides the cursor.
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') {
+        setOff(true);
+        return;
+      }
       if (off) {
         setOff(false);
         bx = dx = e.clientX;
@@ -79,18 +86,23 @@ function CursorLayer() {
       if (!e.relatedTarget) setOff(true);
     };
     const onBlur = () => setOff(true);
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') setOff(true);
+    };
     // Clicking while locked onto something (but just outside it) clicks that thing.
+    // `off` is set by any non-mouse pointer, so only a mouse click is ever forwarded.
     const onClick = (e: MouseEvent) => {
-      if (!e.isTrusted || off || !boxable(target) || !target.isConnected) return;
-      if (e.target instanceof Node && target.contains(e.target)) return;
+      const to = forwardTarget(e, target, off);
+      if (!to) return;
       e.preventDefault();
       e.stopPropagation();
-      target.click();
+      to.click();
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
     document.addEventListener('pointerout', onOut);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('click', onClick, true);
 
     const offTask = addFrameTask({
@@ -99,6 +111,7 @@ function CursorLayer() {
         rect = framed ? target!.getBoundingClientRect() : null;
       },
       write: (_t, dt) => {
+        if (off) return; // invisible; the next mouse move snaps it back to the pointer
         let tx = mx, ty = my, tw = SIZE, th = SIZE;
         const tile = framed && target!.classList.contains('tile');
         if (framed && rect) {
@@ -124,10 +137,10 @@ function CursorLayer() {
           gx = (framed ? dx : bx) + 22;
           gy = (framed ? dy : by) + 18;
         }
-        const w = `${bw}px`, h = `${bh}px`;
-        const bt = `translate(${bx - bw / 2}px, ${by - bh / 2}px)`;
-        const dtf = `translate(${dx}px, ${dy}px)`;
-        const gt = `translate(${gx}px, ${gy}px)`;
+        const w = `${r1(bw)}px`, h = `${r1(bh)}px`;
+        const bt = `translate(${r1(bx - bw / 2)}px, ${r1(by - bh / 2)}px)`;
+        const dtf = `translate(${r1(dx)}px, ${r1(dy)}px)`;
+        const gt = `translate(${r1(gx)}px, ${r1(gy)}px)`;
         if (w !== last.w) box.style.width = last.w = w;
         if (h !== last.h) box.style.height = last.h = h;
         if (bt !== last.box) box.style.transform = last.box = bt;
@@ -141,6 +154,7 @@ function CursorLayer() {
       window.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerout', onOut);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('click', onClick, true);
       root.classList.remove('has-cursor', 'cur-off');
     };

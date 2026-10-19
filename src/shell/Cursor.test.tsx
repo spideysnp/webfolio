@@ -22,24 +22,6 @@ const stubPointer = (fine: boolean) =>
     removeEventListener: () => {},
   }));
 
-/**
- * jsdom never marks a dispatched event trusted (dispatchEvent clears the flag), so
- * set it on the event's internal object and dispatch through the internal path.
- */
-type Impl = { isTrusted: boolean; _dispatch: (ev: unknown) => void };
-const implOf = (o: object) => {
-  const sym = Object.getOwnPropertySymbols(o).find((s) => s.description === 'impl');
-  return (o as Record<symbol, Impl>)[sym!];
-};
-function trustedClick(el: Element, init: MouseEventInit) {
-  const ev = new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
-  const evImpl = implOf(ev);
-  evImpl.isTrusted = true;
-  implOf(el)._dispatch(evImpl);
-  expect(ev.isTrusted).toBe(true);
-  return ev;
-}
-
 // A link at 100..200 × 100..120; elementFromPoint returns it only for points inside it.
 function mountLink() {
   const link = document.createElement('a');
@@ -74,13 +56,6 @@ it('renders nothing and keeps the native cursor on a touch device', () => {
   const { container } = render(<Cursor />);
   expect(container.querySelector('.cur-box')).toBeNull();
   expect(document.documentElement).not.toHaveClass('has-cursor');
-  // No click forwarding either.
-  const { link, outside } = mountLink();
-  const spy = vi.fn();
-  link.addEventListener('click', spy);
-  fireEvent.pointerMove(outside, { clientX: 150, clientY: 134 });
-  trustedClick(outside, { clientX: 150, clientY: 134 });
-  expect(spy).not.toHaveBeenCalled();
 });
 
 it('renders the brackets, dot and tag on a fine pointer and hides in calm mode', () => {
@@ -105,7 +80,7 @@ it('frames the locked target, labels it, and goes ink while the menu is open', (
   const { container } = render(<Cursor />);
   const { outside } = mountLink();
   expect(document.documentElement).toHaveClass('cur-off');
-  fireEvent.pointerMove(outside, { clientX: 150, clientY: 134 });
+  fireEvent.pointerMove(outside, { clientX: 150, clientY: 134, pointerType: 'mouse' });
   expect(document.documentElement).not.toHaveClass('cur-off');
   const tag = container.querySelector('.cur-tag') as HTMLElement;
   expect(tag).toHaveClass('show');
@@ -115,7 +90,12 @@ it('frames the locked target, labels it, and goes ink while the menu is open', (
   // 100×20 link + 8 px pad each side, centred on (150, 110).
   expect(parseFloat(box.style.width)).toBeCloseTo(116, 0);
   expect(parseFloat(box.style.height)).toBeCloseTo(36, 0);
-  expect(box.style.transform).toMatch(/^translate\(92(\.\d+)?px, 92(\.\d+)?px\)$/);
+  expect(box.style.transform).toMatch(/^translate\(92(\.\d)?px, 92(\.\d)?px\)$/);
+  // Values are rounded to 0.1 px, so a settled frame writes nothing.
+  expect(box.style.width).toMatch(/^\d+(\.\d)?px$/);
+  const settled = vi.spyOn(box.style, 'transform', 'set');
+  flush();
+  expect(settled).not.toHaveBeenCalled();
 
   const root = container.firstElementChild as HTMLElement;
   expect(root).not.toHaveClass('menu-open');
@@ -124,24 +104,35 @@ it('frames the locked target, labels it, and goes ink while the menu is open', (
 
   fireEvent.pointerOut(document, { relatedTarget: null });
   expect(document.documentElement).toHaveClass('cur-off');
+  // Hidden: the pointer may move away, but nothing is written.
+  const before = box.style.transform;
+  fireEvent.pointerMove(outside, { clientX: 400, clientY: 400, pointerType: 'pen' });
+  for (let i = 0; i < 5; i++) flush();
+  expect(box.style.transform).toBe(before);
 });
 
-it('forwards a click that lands just outside the locked target', () => {
+it('only mouse pointers drive lock-on; touch or pen hides the cursor and stops forwarding', () => {
   stubPointer(true);
-  render(<Cursor />);
+  const { container } = render(<Cursor />);
   const { link, outside } = mountLink();
+  const tag = container.querySelector('.cur-tag') as HTMLElement;
+  fireEvent.pointerMove(outside, { clientX: 150, clientY: 134, pointerType: 'touch' });
+  expect(document.documentElement).toHaveClass('cur-off');
+  expect(tag).not.toHaveClass('show');
+
+  fireEvent.pointerMove(outside, { clientX: 150, clientY: 134, pointerType: 'mouse' });
+  expect(document.documentElement).not.toHaveClass('cur-off');
+  expect(tag).toHaveClass('show');
+  fireEvent.pointerDown(outside, { clientX: 150, clientY: 134, pointerType: 'touch' });
+  expect(document.documentElement).toHaveClass('cur-off');
+
+  // Scripted (untrusted) clicks are never forwarded; the trusted path is unit-tested in forwardTarget.
   const spy = vi.fn((e: Event) => e.preventDefault());
   const missed = vi.fn();
   link.addEventListener('click', spy);
   outside.addEventListener('click', missed);
-  fireEvent.pointerMove(outside, { clientX: 150, clientY: 134 });
-  const ev = trustedClick(outside, { clientX: 150, clientY: 134 });
-  expect(spy).toHaveBeenCalledTimes(1);
-  expect(missed).not.toHaveBeenCalled();
-  expect(ev.defaultPrevented).toBe(true);
-
-  // An untrusted (scripted) click is left alone.
-  fireEvent.click(outside, { clientX: 150, clientY: 134 });
-  expect(spy).toHaveBeenCalledTimes(1);
+  fireEvent.pointerMove(outside, { clientX: 150, clientY: 134, pointerType: 'mouse' });
+  fireEvent.click(outside, { clientX: 150, clientY: 134, detail: 1 });
+  expect(spy).not.toHaveBeenCalled();
   expect(missed).toHaveBeenCalledTimes(1);
 });

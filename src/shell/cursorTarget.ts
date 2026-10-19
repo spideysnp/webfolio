@@ -61,3 +61,26 @@ export const framePad = (el: Element, rect: DOMRect): number =>
 /** The label plus a random reading, e.g. "open 0.42". */
 export const tagText = (label: string, rand: () => number = Math.random): string =>
   `${label} ${(rand() * 0.9 + 0.05).toFixed(2)}`;
+
+/** Things a click must never be taken away from. */
+const INTERACTIVE =
+  'a, button, input, select, textarea, label, summary, [role="button"], [tabindex]:not([tabindex="-1"]), [contenteditable]';
+
+export type ClickLike = { isTrusted: boolean; detail: number; target: EventTarget | null };
+
+/**
+ * The element a click should be forwarded to, or null to leave it alone. Only a
+ * real pointer click (trusted, detail > 0: not keyboard or assistive tech) that
+ * lands outside the locked target and on nothing interactive itself.
+ */
+export function forwardTarget(e: ClickLike, current: HTMLElement | null, off: boolean): HTMLElement | null {
+  if (!e.isTrusted || e.detail === 0 || off) return null;
+  if (!boxable(current) || !current.isConnected) return null;
+  const t = e.target;
+  if (t instanceof Node) {
+    if (current.contains(t)) return null;
+    const el = t instanceof Element ? t : t.parentElement;
+    if (el?.closest(INTERACTIVE)) return null;
+  }
+  return current;
+}
