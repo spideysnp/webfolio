@@ -113,6 +113,20 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - When the project view lands (Plan 7), the scrollbar's scroll source (docH, sy, scrollTo) must become pluggable so it tracks the
   project view's own scroll, like the mockup's `pfScrolling`.
 
+## Next batch (owner's list, 2026-10-23) — decisions so far
+- References: `new-refs/` (git-ignored, 229 MB): `fui-dash/` (dark sci-fi HUD boot-up frames), `ml-graphic/` (justus-john.com
+  ML walkthrough frames), `pics/` (backgrounds, metallic-render, play-buttons, screen-overlay, aqua lamps, aerolog layout
+  marked in red, nav-bar = scrollbar style, fonts sheets). Look at `new-refs/` before `refs/`.
+- New HUD section: Frutiger Aero take on the fui-dash HUD over a recreation of `pics/background2.jpg`; look first, then
+  interactive. Data is SAMPLE data for now (it will link to a future "v3" data source later).
+- Contact "Let's talk": a little Aero soundtrack — no specific track yet; use a simple looping synth placeholder.
+- Fonts: Phenotype and Bicrode have no free legitimate copies (Bicrode $15 Gumroad, no web use without permission;
+  URW Phenotype is a paid slab, not the sheet's font). Pending owner choice: free OFL look-alikes self-hosted vs buying.
+- Suggested split: quick fixes (menu line/labels/one-piece map bar, Say hi readout, Projects nav click, project view →
+  map morph, scrollbar per nav-bar.jpg) → Hero (centred liquid-metal title) → HUD section → About (ML graphic with step
+  anchors) + Pipeline (5-button WMP bar) → Projects (aqua-lamp background with fish, left/right only, screen overlay,
+  aerolog layout) → Contact (soundtrack).
+
 ## Carry into Plan 3 (Hero), from the Plan 2 final review
 - Hero frame tasks return early when `pageHidden()` (covered || menuCovering); read `isCalm()` in tasks, `useCalm()` only for render;
   run only while the hero is on screen.
