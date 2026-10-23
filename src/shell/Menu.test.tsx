@@ -3,6 +3,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { setCalm } from '../engine/calm';
 import { layout } from '../engine/layout';
 import Menu from './Menu';
+import Scrollbar from './Scrollbar';
 import { getShell, setShell } from './shellState';
 
 function LocationProbe() {
@@ -322,4 +323,150 @@ it('calm: the backing shows at once', () => {
   expect(panel()).toHaveClass('filled');
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(panel().querySelector('.mfill')).not.toHaveClass('show');
+});
+
+/** A fake WAAPI (jsdom has none), so the flight and the reveal run; nothing ever finishes. */
+function stubAnimate() {
+  const calls: { el: Element; keyframes: unknown }[] = [];
+  const fake = (el: Element, keyframes: unknown) => {
+    calls.push({ el, keyframes });
+    return {
+      play() {},
+      pause() {},
+      cancel() {},
+      finish() {},
+      commitStyles() {},
+      onfinish: null,
+      currentTime: 0,
+      playbackRate: 1,
+      playState: 'running',
+      startTime: 0,
+      effect: { getComputedTiming: () => ({ duration: 0 }), updateTiming() {} },
+      finished: new Promise(() => {}),
+    };
+  };
+  Element.prototype.animate = function (this: Element, k: unknown) {
+    return fake(this, k) as unknown as Animation;
+  } as typeof Element.prototype.animate;
+  return calls;
+}
+
+/** The menu with the real scrollbar beside it, on a page 8160 tall in an 800 window. */
+function renderWithBar(path: string) {
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+  vi.spyOn(window, 'scrollY', 'get').mockReturnValue(0);
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(8160);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('mmap') ? 600 : this.id === 'sbar' ? 726 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.id === 'sbar' ? 728 : 0;
+  });
+  layout.measure();
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Scrollbar />
+      <Menu />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+}
+
+describe('the scrollbar to map morph', () => {
+  let saved: typeof Element.prototype.animate;
+  beforeEach(() => {
+    saved = Element.prototype.animate;
+  });
+  afterEach(() => {
+    Element.prototype.animate = saved;
+  });
+
+  it('on a project page the menu flies the scrollbar into the map', () => {
+    const calls = stubAnimate();
+    renderWithBar('/projects/game-stats-api');
+    expect(screen.getByTestId('sbar')).not.toHaveAttribute('hidden');
+    fireEvent.click(menuButton());
+    const fly = document.getElementById('mapFly');
+    expect(fly).not.toBeNull();
+    // The whole track flies with the knob; no green layer.
+    expect(fly!.querySelector('.mtrack')).not.toBeNull();
+    expect(fly!.querySelector('.you')).not.toBeNull();
+    expect(fly!.querySelector('.g')).toBeNull();
+    // On a project page the whole bar is the Projects region.
+    const segs = fly!.querySelectorAll<HTMLElement>('.mseg');
+    expect(segs).toHaveLength(6);
+    expect(parseFloat(segs[4].style.height)).toBeCloseTo(700);
+    expect(segs[4].style.opacity).toBe('1');
+    [0, 1, 2, 3, 5].forEach((i) => expect(parseFloat(segs[i].style.height)).toBe(0));
+    // No top-down reveal.
+    expect(calls.some((c) => JSON.stringify(c.keyframes).includes('inset('))).toBe(false);
+  });
+
+  it('on the projects grid it reveals the map top-down', () => {
+    const calls = stubAnimate();
+    renderWithBar('/projects');
+    expect(screen.getByTestId('sbar')).toHaveAttribute('hidden');
+    fireEvent.click(menuButton());
+    expect(document.getElementById('mapFly')).toBeNull();
+    expect(panel().querySelector('.mmapcol')).toHaveClass('show');
+    const track = panel().querySelector('.mmap .mtrack')!;
+    expect(calls.some((c) => c.el === track && JSON.stringify(c.keyframes).includes('inset('))).toBe(true);
+  });
+
+  it('on Contact the whole bar is the Contact region', () => {
+    stubAnimate();
+    renderWithBar('/contact');
+    fireEvent.click(menuButton());
+    const segs = document.getElementById('mapFly')!.querySelectorAll<HTMLElement>('.mseg');
+    expect(parseFloat(segs[5].style.height)).toBeCloseTo(700);
+    [0, 1, 2, 3, 4].forEach((i) => expect(parseFloat(segs[i].style.height)).toBe(0));
+  });
+});
+
+it('labels: above the knob ink, current sky1, below grey', () => {
+  stubPage({ sy: 0, docH: 800 });
+  renderAt('/projects');
+  fireEvent.click(menuButton());
+  const labs = [...panel().querySelectorAll<HTMLElement>('.mmap .mlab')];
+  expect(labs.map((l) => l.textContent)).toEqual(['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact']);
+  labs.forEach((l) => expect(l).toHaveClass('font-heavy'));
+  expect(labs.map((l) => l.dataset.tone)).toEqual(['above', 'above', 'above', 'above', 'cur', 'below']);
+  // Each label sits at its region's top.
+  const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
+  labs.forEach((l, i) => expect(l.style.top).toBe(segs[i].style.top));
+  // The regions' cursor labels are the section names.
+  expect([...segs].map((s) => s.dataset.cursor)).toEqual(['home', 'about', 'pipeline', 'say hi', 'projects', 'contact']);
+});
+
+it('calm: the progress line and knob are drawn in their end state', () => {
+  setCalm(true);
+  stubPage({ sy: 0, docH: 800 });
+  renderAt('/projects');
+  fireEvent.click(menuButton());
+  expect(document.getElementById('mapFly')).toBeNull();
+  const you = panel().querySelector<HTMLElement>('.mmap .you')!;
+  const prog = panel().querySelector<HTMLElement>('.mmap .mprog')!;
+  const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
+  const mid = parseFloat(segs[4].style.top) + parseFloat(segs[4].style.height) / 2;
+  expect(parseFloat(you.style.top)).toBeCloseTo(mid);
+  expect(parseFloat(prog.style.height)).toBeCloseTo(mid);
+  // Choosing Contact lands the knob and the line together at once.
+  fireEvent.click(item('Contact'));
+  expect(getShell().menuOpen).toBe(false);
+  expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
+});
+
+it('the progress line glides with the knob when an item is chosen', () => {
+  stubPage({ sy: 5888, docH: 8160 });
+  renderAt('/');
+  fireEvent.click(menuButton());
+  const you = panel().querySelector<HTMLElement>('.mmap .you')!;
+  const prog = panel().querySelector<HTMLElement>('.mmap .mprog')!;
+  expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
+  fireEvent.click(item('Contact'));
+  act(() => vi.advanceTimersByTime(400)); // mid-glide
+  expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
+  act(() => vi.advanceTimersByTime(1000));
+  expect(getShell().menuOpen).toBe(false);
+  expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
 });

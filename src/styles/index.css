@@ -23,13 +23,6 @@
   --font-heavy: "Racing Sans One", "Fredoka", system-ui, sans-serif;     /* stands in for Bicrode */
 }
 
-/* The page map's green fill height; registered so it can transition (the map glide). */
-@property --f {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
 /* The Aero scrollbar replaces the native one. */
 html {
   scrollbar-width: none;
@@ -601,7 +594,7 @@ html.cur-off .cur-tag {
   #menu .mside {
     position: relative;
     align-self: stretch;
-    margin-right: calc(64px + 2vw);
+    margin-right: calc(var(--mapcol-w) + 2vw);
   }
   /* preview: right-aligned next to the map, sliding to sit beside the hovered segment */
   #menu .mprev {
@@ -644,17 +637,22 @@ html.cur-off .cur-tag {
     background: #8fd3fb;
     flex: none;
   }
-  /* page map: one segment per stop, sized by how long it is; read parts fill in, YOU marks where you are */
+  /* page map: one continuous track (the scrollbar's look), a region per stop sized by how long it is; YOU marks where you are, a grey line runs down to it, the section names sit beside it */
+  #menu {
+    --mapcol-w: 168px;
+  }
   #menu .mmapcol {
     position: absolute;
     right: 7vw;
     top: 118px;
     bottom: calc(6vh + 96px);
-    width: 64px;
+    width: var(--mapcol-w);
+    /* room on the right for the YOU tag; the labels use the room on the left */
+    padding-right: 42px;
     z-index: 3;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-end;
     visibility: hidden;
     opacity: 0;
     transition: opacity 0.3s;
@@ -673,6 +671,13 @@ html.cur-off .cur-tag {
     opacity: 1;
     transition: opacity 0.35s 0.62s;
   }
+  /* centred over the track (the text overflows both sides evenly) */
+  #menu .mmapcol small,
+  #menu .mread {
+    display: flex;
+    justify-content: center;
+    width: 26px;
+  }
   #menu .mmapcol small {
     font: 600 10px ui-monospace, Menlo, monospace;
     letter-spacing: 0.24em;
@@ -680,59 +685,92 @@ html.cur-off .cur-tag {
     white-space: nowrap;
     margin-bottom: 10px;
   }
+  /* the inside of the track (its border sits just outside, so region boxes are in this box's coordinates) */
   #menu .mmap {
     position: relative;
-    width: 26px;
+    width: 24px;
+    margin-right: 1px;
     flex: 1;
     max-height: 56vh;
+  }
+  /* the same track as the scrollbar (#sbar): grey gradient, 1px border, fully rounded */
+  #menu .mtrack {
+    border-radius: 999px;
+    background: linear-gradient(90deg, #f7f8fa, #e4e8ed 45%, #f4f6f8);
+    border: 1px solid #b8c0ca;
+    box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.14);
+  }
+  #menu .mmap .mtrack {
+    position: absolute;
+    inset: -1px;
+    overflow: hidden;
   }
   #menu .mseg {
     position: absolute;
     left: 0;
     right: 0;
-    border-radius: 6px;
-    overflow: hidden;
     cursor: pointer;
-    background: linear-gradient(90deg, #eef5fb, #dfeaf4);
-    box-shadow:
-      inset 0 1px 2px rgba(60, 90, 130, 0.22),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.8);
-    transition: box-shadow 0.3s;
+    transition: background-color 0.25s;
   }
-  /* fills glide along with the knob */
-  #menu .mmap .mseg {
-    transition:
-      --f 0.85s cubic-bezier(0.45, 0, 0.2, 1),
-      box-shadow 0.3s;
+  /* 1px separators between regions */
+  #menu .mseg + .mseg {
+    border-top: 1px solid rgba(11, 63, 107, 0.12);
   }
-  #menu .mseg::before {
-    content: "";
+  #menu .mseg.hov {
+    background-color: rgba(90, 160, 255, 0.18);
+  }
+  /* the progress line: 8px left of the track, from its top down to the knob's middle (height set by Menu.tsx) */
+  #menu .mprog {
+    position: absolute;
+    left: -11px;
+    top: 0;
+    width: 2px;
+    height: 0;
+    border-radius: 1px;
+    background: #9aa6b2;
+    pointer-events: none;
+  }
+  /* section names (Racing Sans One via the font-heavy class), each at its region's top, left of the line */
+  #menu .mlab {
+    position: absolute;
+    right: calc(100% + 17px);
+    font-family: var(--font-heavy);
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    color: #9aa6b2;
+    pointer-events: none;
+    margin-top: 2px;
+    transition: color 0.3s;
+  }
+  #menu .mlab[data-tone="above"] {
+    color: #0b3f6b;
+  }
+  #menu .mlab[data-tone="cur"] {
+    color: #2a8fe6;
+  }
+  /* the knob: the scrollbar's blue glossy capsule (#sthumb), 30px tall, the track's full width */
+  #menu .you {
     position: absolute;
     left: 0;
     right: 0;
-    top: 0;
-    height: calc(var(--f, 0) * 100%);
-    background: linear-gradient(90deg, #d2f7b4 0%, #7bd847 48%, #45b417 52%, #86e156 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  }
-  #menu .mseg.hov {
-    box-shadow:
-      0 0 0 2px #8fd3fb,
-      0 0 12px rgba(80, 190, 255, 0.6);
-  }
-  #menu .you {
-    position: absolute;
-    left: 1px;
-    right: 1px;
     height: 30px;
     margin-top: -15px;
-    border-radius: 5px;
-    border: 1px solid #7f8c9a;
+    border-radius: 999px;
+    border: 1px solid #1a4cae;
     pointer-events: none;
-    background:
-      linear-gradient(90deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 55%),
-      linear-gradient(180deg, #3aa910 0, #6fd23c 4px, #e6ebf0 5.5px, #ffffff 50%, #e6ebf0 calc(100% - 5.5px), #6fd23c calc(100% - 4px), #3aa910 100%);
-    box-shadow: 0 1px 2px rgba(30, 50, 80, 0.4);
+    background: linear-gradient(90deg, #1d56c9 0%, #4f93f0 30%, #a9d0ff 50%, #4f93f0 70%, #1d56c9 100%);
+  }
+  #menu .you::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.65);
   }
   #menu .you::after {
     content: "YOU";
@@ -742,7 +780,7 @@ html.cur-off .cur-tag {
     transform: translateY(-50%);
     font: 700 10px ui-monospace, Menlo, monospace;
     letter-spacing: 0.2em;
-    color: #3a9a12;
+    color: #2a8fe6;
   }
   /* the flying copies used while the scrollbar turns into the map (and back) */
   #mapFly {
@@ -751,31 +789,27 @@ html.cur-off .cur-tag {
     z-index: 4;
     pointer-events: none;
   }
+  #mapFly .mtrack,
   #mapFly .mseg,
   #mapFly .you {
     position: absolute;
     margin: 0;
     transition: none;
   }
-  #mapFly .mseg .g {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: calc(var(--f, 0) * 100%);
-    background: linear-gradient(90deg, #d2f7b4 0%, #7bd847 48%, #45b417 52%, #86e156 100%);
-  }
   #mapFly .you::after {
     opacity: 0;
   }
-  #menu .mmap.mcollapse .mseg {
+  /* projects grid, closing: the track squeezes into a line, the rest fades */
+  #menu .mmap.mcollapse .mtrack {
     transform: scaleY(0.04);
     opacity: 0;
     transition:
-      transform 0.38s cubic-bezier(0.55, 0, 0.8, 0.3) calc(var(--j) * 40ms),
-      opacity 0.25s calc(0.18s + var(--j) * 40ms);
+      transform 0.38s cubic-bezier(0.55, 0, 0.8, 0.3),
+      opacity 0.25s 0.18s;
   }
-  #menu .mmap.mcollapse .you {
+  #menu .mmap.mcollapse .you,
+  #menu .mmap.mcollapse .mprog,
+  #menu .mmap.mcollapse .mlab {
     opacity: 0;
     transition: opacity 0.2s;
   }

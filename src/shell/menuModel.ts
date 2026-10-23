@@ -1,8 +1,9 @@
 /**
  * The menu's content and its page map, as pure functions (mockup "MENU").
  * The site reads as one path: Home's four sections, then Projects, then
- * Contact. The map has one segment per stop; Home's are sized by section
- * length, everything before you is filled green, and YOU marks the spot.
+ * Contact. The map is one continuous track with a region per stop (Home's
+ * sized by section length); YOU marks the spot and a progress line runs
+ * down to it.
  */
 import { projects } from '../content/projects';
 import { clamp } from '../engine/math';
@@ -27,19 +28,22 @@ export const MENU_SUB = [
   `${projects.length} projects · case files`,
   'email · github · linkedin · music',
 ];
-export const MAP_NAMES = ['home', 'about', 'pipeline', 'say hi', 'projects', 'contact'];
-/** The preview's small label: the section name in title case (the rows' own titles). */
+/** The section names in title case (the rows' own titles): the preview's small label and the map's labels. */
 export const PREVIEW_LABELS: readonly string[] = MENU_ITEMS.map((m) => m.title);
 
 /** Home's section ids, in page order. */
 export const HOME_IDS = ['hero', 'about', 'pipeline', 'talk'] as const;
 /** Section lengths (in window heights) used when Home isn't measured (another page is showing). */
 const HOME_FALLBACK = [1, 2.2, 4.2, 2.5];
-const GAP = 5;
+/** The regions sit flush: one continuous track. */
+const GAP = 0;
 const KNOB_HALF = 15; // the YOU knob is 30 px tall
 
 export type MapSeg = { top: number; h: number };
+/** `f`: how much of each region is behind you (0–1); not painted, kept for the model's tests. */
 export type MapValues = { f: number[]; youY: number; here: number; read: string };
+/** A map label's tone: a region above the knob, the one you're at, or one below. */
+export type MapTone = 'above' | 'cur' | 'below';
 
 /** '/', '/projects' or '/contact' for any pathname (a project page counts as Projects). */
 export function pageKey(pathname: string): string {
@@ -62,7 +66,7 @@ export function mapShares(homeH: number[]): number[] {
   return [...home, 0.14, 0.14];
 }
 
-/** Segment boxes in a bar `H` px tall, stacked with `gap` px between them. */
+/** Segment boxes in a bar `H` px tall, stacked with `gap` px between them (flush by default). */
 export function mapSegments(H: number, homeH: number[], gap = GAP): MapSeg[] {
   const avail = Math.max(0, H - 5 * gap);
   let y = 0;
@@ -109,9 +113,12 @@ export function mapValues(page: string, segs: MapSeg[], homeH: number[], sy: num
   return { f, youY, here, read: page === '/projects' ? 'ON PROJECTS' : `${Math.round(pageP * 100)}% READ` };
 }
 
-/** Where the green ends for a set of fills (fills are always "everything above the line"). */
-export function fillLine(f: number[], segs: MapSeg[]): number {
-  for (let i = 0; i < segs.length; i++) if (f[i] < 0.999) return segs[i].top + f[i] * segs[i].h;
-  const l = segs[segs.length - 1];
-  return l ? l.top + l.h : 0;
+/** Where the progress line ends: the knob's centre (it starts at the top of the track). */
+export function progressEnd(youY: number): number {
+  return youY;
+}
+
+/** Each label's tone for the stop you're at. */
+export function mapTones(here: number, n = MENU_ITEMS.length): MapTone[] {
+  return Array.from({ length: n }, (_, i) => (i < here ? 'above' : i === here ? 'cur' : 'below'));
 }
