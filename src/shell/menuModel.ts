@@ -7,15 +7,15 @@
 import { projects } from '../content/projects';
 import { clamp } from '../engine/math';
 
-export type MenuItem = { n: string; title: string; em: string; go: string };
+export type MenuItem = { title: string; em: string; go: string };
 
 export const MENU_ITEMS: readonly MenuItem[] = [
-  { n: '01', title: 'Home', em: 'the top', go: 'hero' },
-  { n: '02', title: 'About', em: 'who I am', go: 'about' },
-  { n: '03', title: 'Pipeline', em: 'how it flows', go: 'pipeline' },
-  { n: '04', title: 'Say hi', em: 'bubble letters', go: 'talk' },
-  { n: '05', title: 'Projects', em: 'the grid', go: '/projects' },
-  { n: '06', title: 'Contact', em: 'links + music', go: '/contact' },
+  { title: 'Home', em: 'the top', go: 'hero' },
+  { title: 'About', em: 'who I am', go: 'about' },
+  { title: 'Pipeline', em: 'how it flows', go: 'pipeline' },
+  { title: 'Say hi', em: 'bubble letters', go: 'talk' },
+  { title: 'Projects', em: 'the grid', go: '/projects' },
+  { title: 'Contact', em: 'links + music', go: '/contact' },
 ];
 
 export const MENU_TITLE = ['Cirilo', 'Where data matters.', 'How it flows.', 'Say hi.', 'Rendered on drag.', "Let's build something."];
@@ -28,6 +28,8 @@ export const MENU_SUB = [
   'email · github · linkedin · music',
 ];
 export const MAP_NAMES = ['home', 'about', 'pipeline', 'say hi', 'projects', 'contact'];
+/** The preview's small label: the section name in title case (the rows' own titles). */
+export const PREVIEW_LABELS: readonly string[] = MENU_ITEMS.map((m) => m.title);
 
 /** Home's section ids, in page order. */
 export const HOME_IDS = ['hero', 'about', 'pipeline', 'talk'] as const;

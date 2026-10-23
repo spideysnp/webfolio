@@ -475,6 +475,21 @@ html.cur-off .cur-tag {
     transform: translateY(0);
     transition-delay: 0s;
   }
+  /* Once the panes have closed, one backing layer (their gradient, top to bottom) lies over the line where
+     they meet, and their shadows go. Menu.tsx adds .show/.filled 0.7s after opening (at once in calm) and
+     drops them first on close, so the panes part from the middle. */
+  #menu .mfill {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #ffffff, #f7fcff 50%, #eaf6ff);
+    visibility: hidden;
+  }
+  #menu .mfill.show {
+    visibility: visible;
+  }
+  #menu.filled .mpane {
+    box-shadow: none;
+  }
   #menu .mbody {
     position: absolute;
     inset: 0;
@@ -500,10 +515,6 @@ html.cur-off .cur-tag {
     text-transform: uppercase;
     color: #5a7f9f;
     margin-bottom: 3vh;
-  }
-  #menu .mhead b {
-    color: #2a8fe6;
-    font-weight: 600;
   }
   #menu ol {
     list-style: none;
@@ -542,17 +553,10 @@ html.cur-off .cur-tag {
     outline: 2px solid var(--color-sky1);
     outline-offset: -2px;
   }
-  #menu .mi .n {
-    font: 600 13px ui-monospace, Menlo, monospace;
-    letter-spacing: 0.1em;
-    color: #8aa6bf;
-    width: 4.5ch;
-    white-space: nowrap;
-    transition: color 0.3s;
-  }
+  /* Titles in the wide face (Audiowide, standing in for Phenotype); the font-wide class emits the variable. */
   #menu .mi .t {
-    font-family: var(--font-display);
-    font-weight: 500;
+    font-family: var(--font-wide);
+    font-weight: 400;
     font-size: clamp(30px, 4.6vh, 58px);
     line-height: 1.05;
     transition:
@@ -578,14 +582,17 @@ html.cur-off .cur-tag {
     transform: translateX(14px);
     color: #1677cc;
   }
-  #menu .mi:hover .n,
-  #menu .mi:focus-visible .n {
-    color: #2a8fe6;
-  }
-  #menu .mi.here .n::after {
-    content: " ●";
-    content: " ●" / "";
-    color: #5ec22b;
+  /* you are here: a small green dot after the title */
+  #menu .mi.here .t::after {
+    content: "";
+    display: inline-block;
+    width: 0.24em;
+    height: 0.24em;
+    margin-left: 0.3em;
+    vertical-align: middle;
+    border-radius: 50%;
+    background: #5ec22b;
+    box-shadow: 0 0 6px rgba(94, 194, 43, 0.55);
   }
   #menu .mside {
     position: relative;
@@ -609,8 +616,7 @@ html.cur-off .cur-tag {
   #menu .mprev small {
     display: block;
     font: 600 11px ui-monospace, Menlo, monospace;
-    letter-spacing: 0.26em;
-    text-transform: uppercase;
+    letter-spacing: 0.12em;
     color: #2a8fe6;
     margin-bottom: 8px;
   }

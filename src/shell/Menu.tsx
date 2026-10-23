@@ -1,7 +1,7 @@
 /**
  * The menu (mockup "MENU"): a round glass button whose two lines turn into an
  * X, and a panel where two white panes close in from top and bottom, then a
- * numbered list rises row by row beside a preview and the page map. The pane,
+ * list rises row by row beside a preview and the page map. The pane,
  * row and body timings are CSS transitions on `#menu.open` (so calm's
  * zero-duration rules make them instant); the scrollbar ↔ map flight is in
  * mapFly.ts. Picking a place jumps there behind the panes, glides the map's
@@ -9,6 +9,7 @@
  */
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -33,6 +34,7 @@ import {
   MENU_SUB,
   MENU_TITLE,
   pageKey,
+  PREVIEW_LABELS,
   type MapSeg,
   type MapValues,
 } from './menuModel';
@@ -42,6 +44,8 @@ import { useTargetPathname } from './targetLocation';
 
 /** The panes have met this long after opening: the page underneath can skip its frame work. */
 const COVER_MS = 760;
+/** The panes have closed this long after opening: the backing layer goes under the body and their seam disappears. */
+const FILL_MS = 700;
 /** The map's knob and green glide to a chosen place over this long (ease in-out quad), then the menu closes. */
 const GLIDE_MS = 850;
 const CLOSE_AFTER_GLIDE_MS = 60;
@@ -65,6 +69,9 @@ export default function Menu() {
 
   const [here, setHere] = useState(0);
   const [prev, setPrev] = useState(0);
+  /** The seam backing (.mfill) is showing. */
+  const [filled, setFilled] = useState(false);
+  const emId = useId();
 
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -85,7 +92,11 @@ export default function Menu() {
   const busy = useRef(false);
   /** The next route change is the menu's own (not a reason to close it). */
   const menuNav = useRef(false);
-  const timers = useRef<{ cover?: ReturnType<typeof setTimeout>; close?: ReturnType<typeof setTimeout> }>({});
+  const timers = useRef<{
+    cover?: ReturnType<typeof setTimeout>;
+    close?: ReturnType<typeof setTimeout>;
+    fill?: ReturnType<typeof setTimeout>;
+  }>({});
   const tasks = useRef<{ glide?: () => void; wait?: () => void }>({});
 
   useLayoutEffect(() => {
@@ -149,10 +160,15 @@ export default function Menu() {
     const calm = isCalm();
     setShell({ menuOpen: true, menuCovering: calm });
     clearTimeout(timers.current.cover);
+    clearTimeout(timers.current.fill);
+    setFilled(calm);
     if (!calm) {
       timers.current.cover = setTimeout(() => {
         if (getShell().menuOpen) setShell({ menuCovering: true });
       }, COVER_MS);
+      timers.current.fill = setTimeout(() => {
+        if (getShell().menuOpen) setFilled(true);
+      }, FILL_MS);
     }
     const p = parts();
     if (p) morphOpen(p);
@@ -163,6 +179,9 @@ export default function Menu() {
     if (!getShell().menuOpen) return;
     clearTimeout(timers.current.cover);
     clearTimeout(timers.current.close);
+    // The backing goes first (no delay), so the panes can part from the middle.
+    clearTimeout(timers.current.fill);
+    setFilled(false);
     stopTasks();
     busy.current = false;
     // Jumped to another page from the menu? Redraw the map for it, so what flies back matches the scrollbar.
@@ -364,6 +383,7 @@ export default function Menu() {
     return () => {
       clearTimeout(t.cover);
       clearTimeout(t.close);
+      clearTimeout(t.fill);
       k.glide?.();
       k.wait?.();
       cancelFly();
@@ -392,7 +412,7 @@ export default function Menu() {
       <div
         id="menu"
         ref={menuRef}
-        className={open ? 'open' : undefined}
+        className={open ? (filled ? 'open filled' : 'open') : undefined}
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
@@ -401,6 +421,8 @@ export default function Menu() {
       >
         <div className="mpane top" />
         <div className="mpane bot" />
+        {/* One full-screen backing once the panes have closed, so their meeting line doesn't show. */}
+        <div className={filled ? 'mfill show' : 'mfill'} aria-hidden="true" />
         {/* The map repeats the list for the eye; screen readers get the list. Its classes (show, mhide, mcollapse; not Tailwind's hidden/collapse utilities) are set by mapFly.ts. */}
         <div className="mmapcol" ref={colRef} aria-hidden="true">
           <small>PAGE MAP</small>
@@ -425,9 +447,7 @@ export default function Menu() {
         </div>
         <div className="mbody">
           <div className="mhead">
-            <span>
-              <b>(06)</b>&nbsp; Menu
-            </span>
+            <span>Menu</span>
             <span>Esc to close</span>
           </div>
           <ol>
@@ -441,14 +461,16 @@ export default function Menu() {
                   href={hrefs[m.go.startsWith('/') ? m.go : '/']}
                   data-cursor="go to"
                   aria-current={i === here ? 'location' : undefined}
+                  aria-describedby={`${emId}-${i}`}
                   style={{ '--i': i } as CSSProperties}
                   onPointerEnter={() => setPrev(i)}
                   onFocus={() => setPrev(i)}
                   onClick={(e) => onItemClick(e, i)}
                 >
-                  <span className="n">{m.n}</span>
-                  <span className="t">{m.title}</span>
-                  <em>{m.em}</em>
+                  <span className="t font-wide">{m.title}</span>
+                  <em id={`${emId}-${i}`} aria-hidden="true">
+                    {m.em}
+                  </em>
                 </a>
               </li>
             ))}
@@ -456,7 +478,7 @@ export default function Menu() {
           <div className="mside" ref={sideRef}>
             <div className="mprev" ref={prevRef}>
               <div className="txt">
-                <small>{`${String(prev + 1).padStart(2, '0')} · ${MAP_NAMES[prev]}`}</small>
+                <small>{PREVIEW_LABELS[prev]}</small>
                 <b>{MENU_TITLE[prev]}</b>
                 <p>{MENU_SUB[prev]}</p>
               </div>

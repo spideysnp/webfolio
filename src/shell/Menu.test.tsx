@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { setCalm } from '../engine/calm';
 import { layout } from '../engine/layout';
@@ -246,4 +246,75 @@ it('while open, scroll keys do not scroll the page underneath', () => {
   }
   // Space on the close button still presses it.
   expect(fireEvent.keyDown(menuButton(), { key: ' ' })).toBe(true);
+});
+
+it('rows are named Home, About, Pipeline, Say hi, Projects, Contact with no numbers', () => {
+  renderAt('/');
+  fireEvent.click(menuButton());
+  const names = ['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact'];
+  const dialog = screen.getByRole('dialog', { name: 'Menu' });
+  const rows = [...dialog.querySelectorAll<HTMLAnchorElement>('.mi')];
+  expect(rows).toHaveLength(6);
+  rows.forEach((row, i) => {
+    expect(row).toHaveAccessibleName(names[i]);
+    expect(within(dialog).getByRole('link', { name: names[i] })).toBe(row);
+    expect(row.querySelector('.n')).toBeNull();
+    expect(row.querySelector('.t')).toHaveClass('font-wide');
+  });
+  expect(within(dialog).queryByText(/^0[1-6]$/)).toBeNull();
+  // The small line beside each title stays readable, as the row's description.
+  expect(rows[0]).toHaveAccessibleDescription('the top');
+  // Focus order is unchanged: the first row first, Tab to the next.
+  expect(document.activeElement).toBe(rows[0]);
+});
+
+it('the head reads "Menu"', () => {
+  renderAt('/');
+  const head = panel().querySelector('.mhead')!;
+  expect(head.textContent).not.toMatch(/\(06\)/);
+  expect(head.children[0].textContent).toBe('Menu');
+  expect(head.children[1].textContent).toBe('Esc to close');
+});
+
+it('the preview label is the plain section name', () => {
+  renderAt('/');
+  fireEvent.click(menuButton());
+  const small = () => panel().querySelector('.mprev small')!.textContent;
+  expect(small()).toBe('Home');
+  fireEvent.pointerEnter(item('About'));
+  expect(small()).toBe('About');
+  fireEvent.pointerEnter(item('Say hi'));
+  expect(small()).toBe('Say hi');
+});
+
+it('the seam backing appears once the panes have closed and goes first on close', () => {
+  renderAt('/');
+  const fill = () => panel().querySelector('.mfill')!;
+  expect(fill()).not.toHaveClass('show');
+  fireEvent.click(menuButton());
+  act(() => vi.advanceTimersByTime(690));
+  expect(fill()).not.toHaveClass('show');
+  expect(panel()).not.toHaveClass('filled');
+  act(() => vi.advanceTimersByTime(10));
+  expect(fill()).toHaveClass('show');
+  expect(panel()).toHaveClass('filled');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(fill()).not.toHaveClass('show');
+  expect(panel()).not.toHaveClass('filled');
+  // A quick reopen-and-close never leaves it showing.
+  fireEvent.click(menuButton());
+  act(() => vi.advanceTimersByTime(300));
+  fireEvent.keyDown(window, { key: 'Escape' });
+  act(() => vi.advanceTimersByTime(1000));
+  expect(fill()).not.toHaveClass('show');
+});
+
+it('calm: the backing shows at once', () => {
+  setCalm(true);
+  renderAt('/');
+  fireEvent.click(menuButton());
+  expect(panel().querySelector('.mfill')).toHaveClass('show');
+  expect(panel()).toHaveClass('filled');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(panel().querySelector('.mfill')).not.toHaveClass('show');
 });

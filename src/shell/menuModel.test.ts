@@ -1,4 +1,4 @@
-import { fillLine, mapSegments, mapShares, mapValues, MENU_ITEMS, MENU_SUB, whereAmI } from './menuModel';
+import { fillLine, mapSegments, mapShares, mapValues, MENU_ITEMS, MENU_SUB, PREVIEW_LABELS, whereAmI } from './menuModel';
 
 const HOME_H = [800, 1760, 3200, 1600];
 
@@ -6,6 +6,11 @@ it('lists the six stops in order', () => {
   expect(MENU_ITEMS.map((m) => m.title)).toEqual(['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact']);
   expect(MENU_ITEMS.map((m) => m.go)).toEqual(['hero', 'about', 'pipeline', 'talk', '/projects', '/contact']);
   expect(MENU_SUB[4]).toBe('12 projects · case files');
+});
+
+it('rows carry no numbers, and the preview labels are the plain section names', () => {
+  MENU_ITEMS.forEach((m) => expect(m).not.toHaveProperty('n'));
+  expect(PREVIEW_LABELS).toEqual(['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact']);
 });
 
 it('shares: Home sections by length in 72%, then 14% each for Projects and Contact', () => {
