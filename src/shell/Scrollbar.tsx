@@ -39,6 +39,9 @@ export default function Scrollbar() {
   const track = useRef(0);
   const drawn = useRef<Drawn>({ hidden: false, h: -1, y: -1, now: -1 });
   const drag = useRef<{ y: number; s: number } | null>(null);
+  // The scrollbar role sits on the track, not the wrapper: a scrollbar's children are
+  // presentational, and the arrow buttons must stay announced.
+  const roleEl = useRef<HTMLDivElement>(null);
 
   // Reads only refs, so any render's copy is current; called from effects and the frame task.
   const drawNow = () => {
@@ -63,7 +66,7 @@ export default function Scrollbar() {
     const v = clamp(Math.round((100 * layout.sy) / (layout.docH - vh())), 0, 100);
     if (v !== d.now) {
       d.now = v;
-      bar.setAttribute('aria-valuenow', String(v));
+      roleEl.current?.setAttribute('aria-valuenow', String(v));
     }
   };
 
@@ -122,9 +125,9 @@ export default function Scrollbar() {
   const onBarDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     hold();
-    const r = e.currentTarget.getBoundingClientRect();
+    const bar = e.currentTarget, r = bar.getBoundingClientRect();
     if (track.current <= 0) return;
-    const to = (clamp(e.clientY - r.top, 0, track.current) / track.current) * scrollMax() - vh() / 2;
+    const to = (clamp(e.clientY - r.top - bar.clientTop, 0, track.current) / track.current) * scrollMax() - vh() / 2;
     glideTo(clamp(to, 0, scrollMax()), 'key');
   };
 
@@ -160,22 +163,27 @@ export default function Scrollbar() {
       ref={setBar}
       data-testid="sbar"
       data-cursor="scroll"
-      role="scrollbar"
-      aria-controls={PAGE_CONTENT_ID}
-      aria-orientation="vertical"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={0}
       onPointerDown={onBarDown}
     >
       <div
-        id="sthumb"
-        ref={setThumb}
-        onPointerDown={onThumbDown}
-        onPointerMove={onThumbMove}
-        onPointerUp={onThumbUp}
-        onPointerCancel={onThumbUp}
-      />
+        ref={roleEl}
+        role="scrollbar"
+        aria-controls={PAGE_CONTENT_ID}
+        aria-orientation="vertical"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={0}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: ARROW_CAP }}
+      >
+        <div
+          id="sthumb"
+          ref={setThumb}
+          onPointerDown={onThumbDown}
+          onPointerMove={onThumbMove}
+          onPointerUp={onThumbUp}
+          onPointerCancel={onThumbUp}
+        />
+      </div>
       <div id="sarrows">
         <button type="button" className="sarrow up" aria-label="Scroll up" data-cursor="scroll" onPointerDown={onArrowDown} onClick={() => step(-1)} />
         <button type="button" className="sarrow down" aria-label="Scroll down" data-cursor="scroll" onPointerDown={onArrowDown} onClick={() => step(1)} />

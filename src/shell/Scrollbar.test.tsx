@@ -51,9 +51,15 @@ it('is hidden on /projects and when the page does not scroll', () => {
   flush();
   const bar = screen.getByTestId('sbar');
   expect(bar).not.toHaveAttribute('hidden');
-  expect(bar).toHaveAttribute('role', 'scrollbar');
+  expect(bar).not.toHaveAttribute('role');
   expect(bar).toHaveAttribute('data-cursor', 'scroll');
-  expect(bar).toHaveAttribute('aria-valuenow', '0');
+  const sb = screen.getByRole('scrollbar');
+  expect(bar).toContainElement(sb);
+  expect(sb).toHaveAttribute('aria-controls', 'page');
+  expect(sb).toHaveAttribute('aria-orientation', 'vertical');
+  expect(sb).toHaveAttribute('aria-valuemin', '0');
+  expect(sb).toHaveAttribute('aria-valuemax', '100');
+  expect(sb).toHaveAttribute('aria-valuenow', '0');
   expect(thumbOf(bar).style.height).toBe('70px');
 
   docH = 800; // the page shrinks to the window
@@ -157,4 +163,26 @@ it('arrows are hidden with the bar on a page that does not scroll', () => {
   expect(screen.queryByRole('button', { name: 'Scroll up' })).toBeNull();
   docH = 8000;
   layout.measure();
+});
+
+it('keeps the arrow buttons out of the scrollbar role so they are announced', () => {
+  renderAt('/');
+  flush();
+  const sb = screen.getByRole('scrollbar');
+  expect(sb).toContainElement(thumbOf(screen.getByTestId('sbar')));
+  for (const name of ['Scroll up', 'Scroll down']) {
+    const btn = screen.getByRole('button', { name });
+    expect(sb).not.toContainElement(btn);
+    expect(btn.closest('[role="scrollbar"]')).toBeNull();
+  }
+});
+
+it('maps a track click from the inner edge of the bar border', () => {
+  renderAt('/');
+  flush();
+  const bar = screen.getByTestId('sbar');
+  vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ top: 11, height: 728 } as DOMRect);
+  vi.spyOn(bar, 'clientTop', 'get').mockReturnValue(1);
+  fireEvent.pointerDown(bar, { button: 0, clientY: 362 }); // 350 of 700 in: 3600 - 800/2
+  expect(glideTarget()).toBe(3200);
 });
