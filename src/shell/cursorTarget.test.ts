@@ -1,4 +1,4 @@
-import { BOXABLE, BUBBLY, NEAR, boxable, forwardTarget, framePad, pickTarget, tagText } from './cursorTarget';
+import { BOXABLE, BUBBLY, NEAR, OWN_GROUND, boxable, forwardTarget, framePad, pickTarget, tagText } from './cursorTarget';
 
 const rect = (left: number, top: number, width: number, height: number) =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
@@ -111,5 +111,53 @@ describe('forwardTarget', () => {
     expect(forwardTarget(click(link.querySelector('span')), link, false)).toBeNull();
     link.remove();
     expect(forwardTarget(click(gap), link, false)).toBeNull();
+  });
+});
+
+describe('own ground (nav, menu button, scrollbar)', () => {
+  // A tile at 100..200 × 100..120; `at` finds it for any point inside it.
+  function scene(markup: string) {
+    document.body.innerHTML = `<a class="tile" href="#" data-cursor="click to open">t</a>${markup}`;
+    const tile = document.querySelector('.tile') as HTMLElement;
+    const r = rect(100, 100, 100, 20);
+    const rectOf = (el: Element) => (el === tile ? r : rect(0, 0, 0, 0));
+    const at = (x: number, y: number) =>
+      x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? tile : document.body;
+    return { tile, rectOf, at };
+  }
+
+  it('exports the own-ground selector', () => {
+    expect(OWN_GROUND).toBe('header, #topnav, #menuBtn, #menu, #sbar, [data-cursor-own]');
+  });
+
+  it('lets go of a locked tile when the pointer moves onto a nav link', () => {
+    const { tile, rectOf, at } = scene('<nav id="topnav"><a href="#">Home</a></nav>');
+    const link = document.querySelector('#topnav a') as HTMLElement;
+    // 10 px below the tile: inside the 26 px hold, but the pointer is on the link.
+    expect(pickTarget(150, 130, link, tile, rectOf, at)).toBeNull();
+    // A labelled nav link keeps its own label target, never the tile.
+    link.dataset.cursor = 'home';
+    expect(pickTarget(150, 130, link, tile, rectOf, at)).toBe(link);
+  });
+
+  it('does not reach out to a tile from the menu button or the scrollbar', () => {
+    const { rectOf, at } = scene('<button id="menuBtn"><span>m</span></button><div id="sbar"><i>s</i></div>');
+    const btnInner = document.querySelector('#menuBtn span') as HTMLElement;
+    const sbarInner = document.querySelector('#sbar i') as HTMLElement;
+    // 12 px below the tile: the NEAR search would find it, but the pointer is on our own ground.
+    expect(pickTarget(150, 132, btnInner, null, rectOf, at)).toBeNull();
+    expect(pickTarget(150, 132, sbarInner, null, rectOf, at)).toBeNull();
+  });
+
+  it('still locks onto a boxable link under the pointer', () => {
+    const { rectOf, at } = scene('<header><a href="#" data-cursor="open">x</a></header>');
+    const link = document.querySelector('header a') as HTMLElement;
+    expect(pickTarget(150, 130, link, null, rectOf, at)).toBe(link);
+  });
+
+  it('still reaches out from empty space', () => {
+    const { tile, rectOf, at } = scene('');
+    expect(pickTarget(150, 134, document.body, null, rectOf, at)).toBe(tile);
+    expect(pickTarget(150, 144, document.body, tile, rectOf, at)).toBe(tile);
   });
 });

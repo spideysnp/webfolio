@@ -20,6 +20,15 @@ export const NEAR: readonly (readonly [number, number])[] = [0, 1, 2, 3, 4, 5, 6
   ];
 });
 
+/**
+ * Shell chrome that owns the pointer: over it the cursor never holds or reaches
+ * out to a tile underneath, only shows what is really under the pointer.
+ */
+export const OWN_GROUND = 'header, #topnav, #menuBtn, #menu, #sbar, [data-cursor-own]';
+
+/** Controls the pointer can be on; same rule as OWN_GROUND. */
+const POINTER_OWNERS = 'a, button, input, select, textarea, label, summary, [role="button"]';
+
 /** How far the pointer may stray outside the locked frame before it lets go. */
 const HOLD = 26;
 
@@ -29,6 +38,8 @@ const labelled = (el: Element | null): HTMLElement | null => {
 };
 
 /**
+ * 0) on a control or on OWN_GROUND: only the `[data-cursor]` item under the
+ * pointer (frame if boxable, label if not), or null, never a nearby tile;
  * 1) the `[data-cursor]` item under the pointer, if boxable; 2) the locked item
  * while the pointer is within 26 px of it; 3) anything boxable within ~18 px;
  * 4) the non-boxable `[data-cursor]` item under the pointer (label only), or null.
@@ -43,6 +54,7 @@ export function pickTarget(
 ): HTMLElement | null {
   const t = labelled(under);
   if (boxable(t)) return t;
+  if (under?.closest?.(`${POINTER_OWNERS}, ${OWN_GROUND}`)) return t;
   if (boxable(current) && current.isConnected) {
     const r = rectOf(current);
     if (x > r.left - HOLD && x < r.right + HOLD && y > r.top - HOLD && y < r.bottom + HOLD) return current;
