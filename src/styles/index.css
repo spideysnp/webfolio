@@ -601,6 +601,8 @@ html.cur-off .cur-tag {
     position: absolute;
     right: 0;
     top: 0;
+    /* never wider than its column, so it can't cross the gap into the list */
+    max-width: 100%;
     text-align: right;
     display: flex;
     align-items: center;
@@ -609,6 +611,7 @@ html.cur-off .cur-tag {
   }
   #menu .mprev .txt {
     max-width: 30ch;
+    min-width: 0;
   }
   #menu .mprev small {
     display: block;
@@ -729,6 +732,7 @@ html.cur-off .cur-tag {
     border-radius: 1px;
     background: #9aa6b2;
     pointer-events: none;
+    transition: opacity 0.2s;
   }
   /* section names (Racing Sans One via the font-heavy class), each at its region's top, left of the line */
   #menu .mlab {
@@ -742,13 +746,21 @@ html.cur-off .cur-tag {
     color: #9aa6b2;
     pointer-events: none;
     margin-top: 2px;
-    transition: color 0.3s;
+    transition:
+      color 0.3s,
+      opacity 0.2s;
   }
   #menu .mlab[data-tone="above"] {
-    color: #0b3f6b;
+    color: var(--color-ink);
   }
   #menu .mlab[data-tone="cur"] {
-    color: #2a8fe6;
+    color: var(--color-sky1);
+  }
+  /* while the flight runs they wait hidden, then fade in as the map un-hides (instant in calm) */
+  #menu .mmap.mhide .mlab,
+  #menu .mmap.mhide .mprog {
+    opacity: 0;
+    transition: none;
   }
   /* the knob: the scrollbar's blue glossy capsule (#sthumb), 30px tall, the track's full width */
   #menu .you {
@@ -822,6 +834,25 @@ html.cur-off .cur-tag {
     letter-spacing: 0.2em;
     color: #8aa6bf;
     white-space: nowrap;
+  }
+  /* narrow screens: a slimmer map column with tighter labels; below 640px no preview */
+  @media (max-width: 900px) {
+    #menu {
+      --mapcol-w: 120px;
+    }
+    #menu .mmapcol {
+      padding-right: 38px;
+    }
+    #menu .mlab {
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      right: calc(100% + 15px);
+    }
+  }
+  @media (max-width: 640px) {
+    #menu .mprev {
+      display: none;
+    }
   }
   #menu .mfoot {
     grid-column: 1 / span 2;

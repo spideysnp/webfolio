@@ -463,10 +463,17 @@ it('the progress line glides with the knob when an item is chosen', () => {
   const you = panel().querySelector<HTMLElement>('.mmap .you')!;
   const prog = panel().querySelector<HTMLElement>('.mmap .mprog')!;
   expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
+  const start = parseFloat(you.style.top);
   fireEvent.click(item('Contact'));
   act(() => vi.advanceTimersByTime(400)); // mid-glide
-  expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
+  const mid = parseFloat(you.style.top);
+  expect(parseFloat(prog.style.height)).toBeCloseTo(mid);
   act(() => vi.advanceTimersByTime(1000));
   expect(getShell().menuOpen).toBe(false);
-  expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
+  const end = parseFloat(you.style.top);
+  expect(parseFloat(prog.style.height)).toBeCloseTo(end);
+  // At 400 ms the knob was on its way: strictly between where it started and where it landed.
+  expect(Math.abs(end - start)).toBeGreaterThan(1);
+  expect(mid).toBeGreaterThan(Math.min(start, end));
+  expect(mid).toBeLessThan(Math.max(start, end));
 });
