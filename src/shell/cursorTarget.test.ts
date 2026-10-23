@@ -141,12 +141,41 @@ describe('own ground (nav, menu button, scrollbar)', () => {
   });
 
   it('does not reach out to a tile from the menu button or the scrollbar', () => {
-    const { rectOf, at } = scene('<button id="menuBtn"><span>m</span></button><div id="sbar"><i>s</i></div>');
-    const btnInner = document.querySelector('#menuBtn span') as HTMLElement;
-    const sbarInner = document.querySelector('#sbar i') as HTMLElement;
-    // 12 px below the tile: the NEAR search would find it, but the pointer is on our own ground.
-    expect(pickTarget(150, 132, btnInner, null, rectOf, at)).toBeNull();
-    expect(pickTarget(150, 132, sbarInner, null, rectOf, at)).toBeNull();
+    const { rectOf, at } = scene(
+      '<button id="menuBtn" data-cursor="menu" data-bubbly=""><span>m</span></button><div id="sbar" data-cursor="scroll"><i>s</i></div>',
+    );
+    const btn = document.querySelector('#menuBtn') as HTMLElement;
+    const sbar = document.querySelector('#sbar') as HTMLElement;
+    // 12 px below the tile: the NEAR search would find it, but the pointer is on our own ground,
+    // so it gets that element's own label and never a frame.
+    const onBtn = pickTarget(150, 132, btn.querySelector('span'), null, rectOf, at);
+    expect(onBtn).toBe(btn);
+    expect(boxable(onBtn)).toBe(false);
+    const onSbar = pickTarget(150, 132, sbar.querySelector('i'), null, rectOf, at);
+    expect(onSbar).toBe(sbar);
+    expect(boxable(onSbar)).toBe(false);
+  });
+
+  it('keeps the hold and the reach-out within the same own-ground root', () => {
+    // Two menu rows 100..200 × 100..120 and 100..200 × 121..141, a 1 px gap between them.
+    document.body.innerHTML =
+      '<a class="tile" href="#" data-cursor="click to open">t</a><div id="menu"><a id="r1" href="#" data-cursor="go to">1</a><a id="r2" href="#" data-cursor="go to">2</a></div>';
+    const tile = document.querySelector('.tile') as HTMLElement;
+    const menu = document.querySelector('#menu') as HTMLElement;
+    const r1 = document.querySelector('#r1') as HTMLElement;
+    const rects = new Map<Element, DOMRect>([
+      [r1, rect(100, 100, 100, 20)],
+      [document.querySelector('#r2')!, rect(100, 121, 100, 20)],
+      [tile, rect(100, 100, 100, 20)],
+    ]);
+    const rectOf = (el: Element) => rects.get(el) ?? rect(0, 0, 0, 0);
+    // Pointer on the gap: the locked row is held.
+    expect(pickTarget(150, 120.5, menu, r1, rectOf, () => menu)).toBe(r1);
+    // Reach-out finds a row in the same root.
+    expect(pickTarget(150, 120.5, menu, null, rectOf, (_x, y) => (y < 120 ? r1 : menu))).toBe(r1);
+    // A tile outside #menu is neither held nor reached for.
+    expect(pickTarget(150, 125, menu, tile, rectOf, () => menu)).toBeNull();
+    expect(pickTarget(150, 125, menu, null, rectOf, () => tile)).toBeNull();
   });
 
   it('still locks onto a boxable link under the pointer', () => {
