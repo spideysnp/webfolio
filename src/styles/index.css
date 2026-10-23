@@ -476,8 +476,8 @@ html.cur-off .cur-tag {
     transition-delay: 0s;
   }
   /* Once the panes have closed, one backing layer (their gradient, top to bottom) lies over the line where
-     they meet, and their shadows go. Menu.tsx adds .show/.filled 0.7s after opening (at once in calm) and
-     drops them first on close, so the panes part from the middle. */
+     they meet, and their shadows go. Menu.tsx adds .show/.filled 0.7s after opening and drops them 0.45s
+     after closing, as the panes start parting (both at once in calm). */
   #menu .mfill {
     position: absolute;
     inset: 0;
@@ -515,6 +515,10 @@ html.cur-off .cur-tag {
     text-transform: uppercase;
     color: #5a7f9f;
     margin-bottom: 3vh;
+  }
+  /* the head's own word reads "Menu"; "Esc to close" keeps the caps */
+  #menu .mhead .mtitle {
+    text-transform: none;
   }
   #menu ol {
     list-style: none;

@@ -287,7 +287,7 @@ it('the preview label is the plain section name', () => {
   expect(small()).toBe('Say hi');
 });
 
-it('the seam backing appears once the panes have closed and goes first on close', () => {
+it('the seam backing appears once the panes have closed and stays until they part on close', () => {
   renderAt('/');
   const fill = () => panel().querySelector('.mfill')!;
   expect(fill()).not.toHaveClass('show');
@@ -299,6 +299,11 @@ it('the seam backing appears once the panes have closed and goes first on close'
   expect(fill()).toHaveClass('show');
   expect(panel()).toHaveClass('filled');
   fireEvent.keyDown(window, { key: 'Escape' });
+  // Kept while the rows slide out; dropped when the panes start parting (their 0.45 s delay).
+  act(() => vi.advanceTimersByTime(440));
+  expect(fill()).toHaveClass('show');
+  expect(panel()).toHaveClass('filled');
+  act(() => vi.advanceTimersByTime(10));
   expect(fill()).not.toHaveClass('show');
   expect(panel()).not.toHaveClass('filled');
   // A quick reopen-and-close never leaves it showing.

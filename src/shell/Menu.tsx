@@ -46,6 +46,8 @@ import { useTargetPathname } from './targetLocation';
 const COVER_MS = 760;
 /** The panes have closed this long after opening: the backing layer goes under the body and their seam disappears. */
 const FILL_MS = 700;
+/** On close the panes wait this long (their CSS transition-delay) before parting; the backing stays until then. */
+const UNFILL_MS = 450;
 /** The map's knob and green glide to a chosen place over this long (ease in-out quad), then the menu closes. */
 const GLIDE_MS = 850;
 const CLOSE_AFTER_GLIDE_MS = 60;
@@ -179,9 +181,13 @@ export default function Menu() {
     if (!getShell().menuOpen) return;
     clearTimeout(timers.current.cover);
     clearTimeout(timers.current.close);
-    // The backing goes first (no delay), so the panes can part from the middle.
+    // The backing stays while the rows slide out and goes as the panes start parting (at once in calm).
     clearTimeout(timers.current.fill);
-    setFilled(false);
+    if (isCalm()) setFilled(false);
+    else
+      timers.current.fill = setTimeout(() => {
+        if (!getShell().menuOpen) setFilled(false);
+      }, UNFILL_MS);
     stopTasks();
     busy.current = false;
     // Jumped to another page from the menu? Redraw the map for it, so what flies back matches the scrollbar.
@@ -412,7 +418,7 @@ export default function Menu() {
       <div
         id="menu"
         ref={menuRef}
-        className={open ? (filled ? 'open filled' : 'open') : undefined}
+        className={[open && 'open', filled && 'filled'].filter(Boolean).join(' ') || undefined}
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
@@ -447,7 +453,7 @@ export default function Menu() {
         </div>
         <div className="mbody">
           <div className="mhead">
-            <span>Menu</span>
+            <span className="mtitle">Menu</span>
             <span>Esc to close</span>
           </div>
           <ol>
