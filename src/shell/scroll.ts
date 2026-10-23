@@ -161,9 +161,10 @@ export function startScroll(getPage: () => string): () => void {
     arm();
   };
   const onWheel = () => cancelGlide();
-  const onPointerDown = () => {
+  const onPointerDown = (e: Event) => {
     pointerHeld = true;
-    cancelGlide();
+    // A press on the scrollbar's arrows builds on the running glide instead of stopping it.
+    if (!(e.target instanceof Element && e.target.closest('#sarrows'))) cancelGlide();
   };
   const onPointerUp = () => {
     pointerHeld = false;

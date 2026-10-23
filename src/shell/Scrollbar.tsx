@@ -148,7 +148,8 @@ export default function Scrollbar() {
     drag.current = null;
   };
 
-  // Arrow buttons: 0.6 of the window per click, on from a running glide's target.
+  // Arrow buttons: 0.6 of the window per click, on from a running glide's target (a press on them doesn't cancel it).
+  // Label-only (data-bubbly), so the cursor never locks onto them and forwards a track click to them.
   const onArrowDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     e.stopPropagation(); // not a track click
   };
@@ -185,8 +186,8 @@ export default function Scrollbar() {
         />
       </div>
       <div id="sarrows">
-        <button type="button" className="sarrow up" aria-label="Scroll up" data-cursor="scroll" onPointerDown={onArrowDown} onClick={() => step(-1)} />
-        <button type="button" className="sarrow down" aria-label="Scroll down" data-cursor="scroll" onPointerDown={onArrowDown} onClick={() => step(1)} />
+        <button type="button" className="sarrow up" aria-label="Scroll up" data-cursor="scroll" data-bubbly="" onPointerDown={onArrowDown} onClick={() => step(-1)} />
+        <button type="button" className="sarrow down" aria-label="Scroll down" data-cursor="scroll" data-bubbly="" onPointerDown={onArrowDown} onClick={() => step(1)} />
       </div>
     </div>
   );

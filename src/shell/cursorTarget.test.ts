@@ -156,6 +156,20 @@ describe('own ground (nav, menu button, scrollbar)', () => {
     expect(boxable(onSbar)).toBe(false);
   });
 
+  it('never locks onto the scrollbar arrows from the track', () => {
+    document.body.innerHTML =
+      '<div id="sbar" data-cursor="scroll"><div id="trk" role="scrollbar"></div><button class="sarrow" data-cursor="scroll" data-bubbly="">up</button></div>';
+    const sbar = document.querySelector('#sbar') as HTMLElement;
+    const trk = document.querySelector('#trk') as HTMLElement;
+    const arrow = document.querySelector('.sarrow') as HTMLElement;
+    // The arrow at 100..114 × 112..125; the pointer on the track 12 px above it.
+    const ar = rect(100, 112, 14, 13);
+    const rectOf = (el: Element) => (el === arrow ? ar : rect(100, 0, 14, 125));
+    const at = (x: number, y: number) => (x >= ar.left && x <= ar.right && y >= ar.top && y <= ar.bottom ? arrow : trk);
+    expect(boxable(arrow)).toBe(false);
+    expect(pickTarget(107, 100, trk, null, rectOf, at)).toBe(sbar);
+  });
+
   it('keeps the hold and the reach-out within the same own-ground root', () => {
     // Two menu rows 100..200 × 100..120 and 100..200 × 121..141, a 1 px gap between them.
     document.body.innerHTML =

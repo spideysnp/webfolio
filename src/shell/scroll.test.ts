@@ -156,6 +156,16 @@ describe('glides', () => {
     expect(glideTarget()).toBeNull();
     stop();
   });
+
+  it('a press on the scrollbar arrows keeps the running glide', () => {
+    const stop = startScroll(() => '/');
+    document.body.innerHTML = '<div id="sarrows"><button>up</button></div>';
+    glideTo(2000, 'key');
+    document.querySelector('#sarrows button')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(glideTarget()).toBe(2000);
+    document.body.innerHTML = '';
+    stop();
+  });
 });
 
 describe('section nudge watcher', () => {
