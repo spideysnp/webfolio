@@ -4,6 +4,9 @@
 @import "@fontsource/fredoka/700.css";
 @import "@fontsource/nunito/500.css";
 @import "@fontsource/nunito/700.css";
+/* Open-licence (SIL OFL 1.1) stand-ins, Latin only: Audiowide for "Phenotype", Racing Sans One for "Bicrode". */
+@import "@fontsource/audiowide/latin-400.css";
+@import "@fontsource/racing-sans-one/latin-400.css";
 @import "tailwindcss";
 
 @theme {
@@ -16,6 +19,8 @@
 
   --font-display: "Fredoka", "Baloo 2", "Varela Round", system-ui, sans-serif;
   --font-body: "Nunito", "Segoe UI", "Frutiger", "Myriad Pro", system-ui, sans-serif;
+  --font-wide: "Audiowide", "Fredoka", system-ui, sans-serif;            /* stands in for Phenotype */
+  --font-heavy: "Racing Sans One", "Fredoka", system-ui, sans-serif;     /* stands in for Bicrode */
 }
 
 /* The page map's green fill height; registered so it can transition (the map glide). */

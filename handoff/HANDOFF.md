@@ -120,8 +120,9 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - New HUD section: Frutiger Aero take on the fui-dash HUD over a recreation of `pics/background2.jpg`; look first, then
   interactive. Data is SAMPLE data for now (it will link to a future "v3" data source later).
 - Contact "Let's talk": a little Aero soundtrack — no specific track yet; use a simple looping synth placeholder.
-- Fonts: Phenotype and Bicrode have no free legitimate copies (Bicrode $15 Gumroad, no web use without permission;
-  URW Phenotype is a paid slab, not the sheet's font). Pending owner choice: free OFL look-alikes self-hosted vs buying.
+- Fonts: Phenotype and Bicrode have no free legitimate copies, so free SIL OFL 1.1 stand-ins are self-hosted (Fontsource,
+  Latin only, pinned 5.3.0): Audiowide → `font-wide` (for "Phenotype": menu titles) and Racing Sans One → `font-heavy`
+  (for "Bicrode": map titles). Tailwind 4 only emits a theme variable once a `font-wide`/`font-heavy` utility is used.
 - Suggested split: quick fixes (menu line/labels/one-piece map bar, Say hi readout, Projects nav click, project view →
   map morph, scrollbar per nav-bar.jpg) → Hero (centred liquid-metal title) → HUD section → About (ML graphic with step
   anchors) + Pipeline (5-button WMP bar) → Projects (aqua-lamp background with fish, left/right only, screen overlay,
