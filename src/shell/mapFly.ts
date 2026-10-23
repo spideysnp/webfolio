@@ -62,10 +62,12 @@ const rectOf = (el: Element): Box => {
 
 /** Where each segment and the knob sit on the scrollbar right now. */
 function barRects(page: string): Rects | null {
-  const bar = sbarRefs.bar.current, fill = sbarRefs.fill.current, thumb = sbarRefs.thumb.current;
-  if (!bar || !fill || !thumb) return null;
+  const bar = sbarRefs.bar.current, thumb = sbarRefs.thumb.current;
+  if (!bar || !thumb) return null;
   const S = bar.getBoundingClientRect();
-  const fillEnd = S.top + 1 + fill.offsetHeight;
+  // The scrollbar has no fill any more; the segments fill down to the knob's middle.
+  const T = thumb.getBoundingClientRect();
+  const fillEnd = T.top + T.height / 2;
   const docH = Math.max(1, layout.docH);
   const segs: Box[] = [];
   for (let i = 0; i < 6; i++) {

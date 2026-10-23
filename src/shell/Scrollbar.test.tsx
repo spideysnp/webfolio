@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { setCalm } from '../engine/calm';
 import { layout } from '../engine/layout';
 import Scrollbar from './Scrollbar';
-import { glideTarget } from './scroll';
+import { cancelGlide, glideTarget } from './scroll';
 
 let frames: FrameRequestCallback[] = [];
 let docH = 8000;
@@ -20,18 +21,27 @@ const renderAt = (path: string) =>
     </MemoryRouter>,
   );
 
+const thumbOf = (bar: HTMLElement) => bar.querySelector<HTMLElement>('#sthumb')!;
+const scrolledTo = (y: number) => {
+  Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+  layout.measure();
+};
+
 beforeEach(() => {
   frames = [];
+  cancelGlide();
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
   vi.stubGlobal('cancelAnimationFrame', () => {});
   vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
   docH = 8000;
   vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockImplementation(() => docH);
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(700);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(726); // 700 of track above the 26px arrow cap
   scrollTo = vi.fn();
   window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
 });
 afterEach(() => {
+  setCalm(false);
+  cancelGlide();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -44,7 +54,7 @@ it('is hidden on /projects and when the page does not scroll', () => {
   expect(bar).toHaveAttribute('role', 'scrollbar');
   expect(bar).toHaveAttribute('data-cursor', 'scroll');
   expect(bar).toHaveAttribute('aria-valuenow', '0');
-  expect((bar.lastElementChild as HTMLElement).style.height).toBe('70px');
+  expect(thumbOf(bar).style.height).toBe('70px');
 
   docH = 800; // the page shrinks to the window
   layout.measure();
@@ -78,7 +88,7 @@ it('adds held while the pointer is down and removes it on pointerup', () => {
 it('dragging the knob maps pixels to scroll, clamped', () => {
   renderAt('/');
   flush();
-  const thumb = screen.getByTestId('sbar').lastElementChild as HTMLElement;
+  const thumb = thumbOf(screen.getByTestId('sbar'));
   fireEvent.pointerDown(thumb, { button: 0, clientY: 100, pointerId: 1 });
   fireEvent.pointerMove(thumb, { clientY: 163, pointerId: 1 });
   expect(scrollTo).toHaveBeenLastCalledWith({ top: 720, behavior: 'instant' });
@@ -100,4 +110,51 @@ it('clicking the track glides to centre that point, clamped; other buttons do no
   fireEvent.pointerUp(window);
   fireEvent.pointerDown(bar, { button: 0, clientY: 12 }); // top: -400 clamps to 0
   expect(glideTarget()).toBe(0);
+});
+
+it('has no green fill', () => {
+  renderAt('/');
+  flush();
+  expect(screen.getByTestId('sbar').querySelector('#sfill')).toBeNull();
+});
+
+it('down arrow glides by 0.6 vh, clamped at the bottom', () => {
+  scrolledTo(7000);
+  renderAt('/');
+  flush();
+  const down = screen.getByRole('button', { name: 'Scroll down' });
+  expect(down).toHaveAttribute('data-cursor', 'scroll');
+  fireEvent.click(down);
+  expect(glideTarget()).toBe(7200); // 7000 + 480 clamps to docH - vh
+  cancelGlide();
+  scrolledTo(1000);
+  fireEvent.click(screen.getByRole('button', { name: 'Scroll up' }));
+  expect(glideTarget()).toBe(520);
+  scrolledTo(0);
+});
+
+it('arrows jump instantly in calm mode', () => {
+  setCalm(true);
+  scrolledTo(1000);
+  renderAt('/');
+  flush();
+  fireEvent.click(screen.getByRole('button', { name: 'Scroll down' }));
+  expect(glideTarget()).toBeNull();
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 1480, behavior: 'instant' });
+  fireEvent.click(screen.getByRole('button', { name: 'Scroll up' }));
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 520, behavior: 'instant' });
+  scrolledTo(0);
+});
+
+it('arrows are hidden with the bar on a page that does not scroll', () => {
+  docH = 800;
+  layout.measure();
+  renderAt('/');
+  flush();
+  expect(screen.getByTestId('sbar')).toHaveAttribute('hidden');
+  expect(screen.getByRole('button', { name: 'Scroll down', hidden: true })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Scroll down' })).toBeNull(); // inside the hidden bar
+  expect(screen.queryByRole('button', { name: 'Scroll up' })).toBeNull();
+  docH = 8000;
+  layout.measure();
 });

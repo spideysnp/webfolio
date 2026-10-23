@@ -264,30 +264,18 @@ html.cur-off .cur-tag {
     opacity: 1;
   }
 
-  /* Aero scrollbar: it fills with green as you go down; the knob is the pipeline knob stood upright. */
+  /* Aero scrollbar (new-refs nav-bar.jpg): a light grey rounded track, a blue glossy capsule knob, arrows at the foot. */
   #sbar {
     position: fixed;
     top: 12px;
     bottom: 12px;
     right: 6px;
-    width: 12px;
+    width: 14px;
     z-index: 55;
     border-radius: 999px;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.55), rgba(200, 235, 255, 0.35));
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    box-shadow: inset 0 1px 4px rgba(0, 60, 120, 0.25);
-    backdrop-filter: blur(6px);
-  }
-  #sfill {
-    position: absolute;
-    left: 1px;
-    right: 1px;
-    top: 1px;
-    height: 0;
-    border-radius: 999px;
-    pointer-events: none;
-    background: linear-gradient(90deg, #d2f7b4 0%, #7bd847 48%, #45b417 52%, #86e156 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    background: linear-gradient(90deg, #f7f8fa, #e4e8ed 45%, #f4f6f8);
+    border: 1px solid #b8c0ca;
+    box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.14);
   }
   #sthumb {
     position: absolute;
@@ -295,21 +283,71 @@ html.cur-off .cur-tag {
     right: 0;
     top: 0;
     height: 60px;
-    border-radius: 5px;
-    border: 1px solid #7f8c9a;
-    box-shadow: 0 1px 2px rgba(30, 50, 80, 0.4);
-    background:
-      linear-gradient(90deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 55%),
-      linear-gradient(180deg, #3aa910 0, #6fd23c 4px, #e6ebf0 5.5px, #ffffff 50%, #e6ebf0 calc(100% - 5.5px), #6fd23c calc(100% - 4px), #3aa910 100%);
+    border-radius: 999px;
+    border: 1px solid #1a4cae;
+    background: linear-gradient(90deg, #1d56c9 0%, #4f93f0 30%, #a9d0ff 50%, #4f93f0 70%, #1d56c9 100%);
     transition: box-shadow 0.2s;
     /* A touch drag on the knob must not turn into a browser pan. */
     touch-action: none;
   }
+  #sthumb::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.65);
+    pointer-events: none;
+  }
   #sbar.held #sthumb {
     box-shadow:
-      0 0 0 2px rgba(255, 255, 255, 0.95),
-      0 0 12px 4px rgba(120, 225, 80, 0.85),
-      0 1px 2px rgba(30, 50, 80, 0.4);
+      0 0 0 2px rgba(255, 255, 255, 0.9),
+      0 0 10px 3px rgba(90, 160, 255, 0.75);
+  }
+  /* The arrow cap: 26px at the foot of the track, two grey triangles, each a button. */
+  #sarrows {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 26px;
+    display: flex;
+    flex-direction: column;
+    border-radius: 0 0 999px 999px;
+    background: linear-gradient(90deg, #f7f8fa, #e4e8ed 45%, #f4f6f8);
+  }
+  .sarrow {
+    position: relative;
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .sarrow::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 9px;
+    height: 6px;
+    translate: -50% -50%;
+    background: #6b737d;
+  }
+  .sarrow.up::before {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  .sarrow.down::before {
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+  .sarrow:hover::before {
+    background: #3d444c;
+  }
+  .sarrow:focus-visible {
+    outline: 2px solid #4f93f0;
+    outline-offset: -1px;
+    border-radius: 3px;
   }
   /* Hidden during the menu's scrollbar <-> page-map flight. */
   html.sbar-morph #sbar {
