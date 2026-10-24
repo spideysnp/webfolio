@@ -1000,3 +1000,52 @@ html.cur-off .cur-tag {
     opacity: 0;
   }
 }
+
+/* Hero title (LiquidTitle): chrome letters centred in the hero, the subtitle centred under them, bobbing gently. */
+@layer components {
+  .h-title {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    text-align: center;
+    color: #fff;
+  }
+  .h-title .h-float {
+    animation: floaty 7s ease-in-out infinite;
+  }
+  html.calm .h-title .h-float {
+    animation: none;
+  }
+  .h-title h1 {
+    margin: 0;
+    line-height: 0;
+    filter: drop-shadow(0 0 22px rgba(255, 255, 255, 0.45));
+  }
+  .h-title svg {
+    display: block;
+    width: min(92vw, 1100px);
+    height: auto;
+    overflow: visible;
+  }
+  .h-title p {
+    margin: 12px 0 0;
+    padding: 0 16px;
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: clamp(14px, 1.5vw, 20px);
+    letter-spacing: 0.2em;
+    text-shadow: 0 2px 0 rgba(0, 70, 140, 0.3), 0 0 30px rgba(255, 255, 255, 0.6);
+  }
+}
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(-0.4deg);
+  }
+}
