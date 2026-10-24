@@ -1,4 +1,4 @@
-import { mapSegments, mapShares, mapTones, mapValues, MENU_ITEMS, MENU_SUB, PREVIEW_LABELS, progressEnd, whereAmI } from './menuModel';
+import { mapSegments, mapShares, mapTones, mapValues, MENU_ITEMS, MENU_SUB, nextStopIndex, PREVIEW_LABELS, progressEnd, whereAmI } from './menuModel';
 
 const HOME_H = [800, 1760, 3200, 1600];
 
@@ -29,6 +29,12 @@ it('segments sit flush in one continuous track and fill the bar', () => {
 it('the progress line runs from the top of the track to the knob\'s centre', () => {
   expect(progressEnd(212)).toBe(212);
   expect(progressEnd(0)).toBe(0);
+});
+
+it('the next stop: the one after yours, none after Contact', () => {
+  expect(nextStopIndex(0)).toBe(1);
+  expect(nextStopIndex(4)).toBe(5);
+  expect(nextStopIndex(5)).toBe(-1);
 });
 
 it('label tones: above the knob, the current one, below', () => {

@@ -278,21 +278,12 @@ html.cur-off .cur-tag {
     height: 60px;
     border-radius: 999px;
     border: 1px solid #1a4cae;
-    background: linear-gradient(90deg, #1d56c9 0%, #4f93f0 30%, #a9d0ff 50%, #4f93f0 70%, #1d56c9 100%);
+    background:
+      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0 3px, rgba(20, 70, 170, 0.08) 3px 6px),
+      linear-gradient(90deg, #1d56c9 0%, #4f93f0 30%, #a9d0ff 50%, #4f93f0 70%, #1d56c9 100%);
     transition: box-shadow 0.2s;
     /* A touch drag on the knob must not turn into a browser pan. */
     touch-action: none;
-  }
-  #sthumb::before {
-    content: '';
-    position: absolute;
-    left: 2px;
-    top: 4px;
-    bottom: 4px;
-    width: 3px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.65);
-    pointer-events: none;
   }
   #sbar.held #sthumb {
     box-shadow:
@@ -640,7 +631,7 @@ html.cur-off .cur-tag {
     background: #8fd3fb;
     flex: none;
   }
-  /* page map: one continuous track (the scrollbar's look), a region per stop sized by how long it is; YOU marks where you are, a grey line runs down to it, the section names sit beside it */
+  /* page map: one continuous track (the scrollbar's look), a region per stop sized by how long it is; YOU marks where you are, the track is green down to it, a marker per stop sits beside it */
   #menu {
     --mapcol-w: 168px;
   }
@@ -722,43 +713,87 @@ html.cur-off .cur-tag {
   #menu .mseg.hov {
     background-color: rgba(90, 160, 255, 0.18);
   }
-  /* the progress line: 8px left of the track, from its top down to the knob's middle (height set by Menu.tsx) */
-  #menu .mprog {
+  /* the progress: the track fills green from its top down to the knob's middle (height set by Menu.tsx) */
+  #menu .mgreen,
+  #mapFly .mgreen {
     position: absolute;
-    left: -11px;
+    left: 0;
+    right: 0;
     top: 0;
-    width: 2px;
     height: 0;
-    border-radius: 1px;
-    background: #9aa6b2;
+    background: linear-gradient(90deg, #d2f7b4 0%, #7bd847 48%, #45b417 52%, #86e156 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
     pointer-events: none;
-    transition: opacity 0.2s;
   }
-  /* section names (Racing Sans One via the font-heavy class), each at its region's top, left of the line */
+  #mapFly .mgreen {
+    border-radius: 999px 999px 0 0;
+  }
+  /* a marker per stop, left of the track: a grey line the length of its region and its name (Racing Sans One via font-heavy); click goes there */
+  #menu .mmark {
+    position: absolute;
+    right: calc(100% + 4px);
+    width: calc(var(--mapcol-w) - 42px - 28px);
+    cursor: pointer;
+  }
+  #menu .mline {
+    position: absolute;
+    right: 5px;
+    top: 3px;
+    bottom: 3px;
+    width: 2px;
+    border-radius: 1px;
+    background: #c2cad3;
+    transition:
+      background-color 0.25s,
+      width 0.2s;
+  }
   #menu .mlab {
     position: absolute;
-    right: calc(100% + 17px);
+    right: 15px;
+    top: 0;
     font-family: var(--font-heavy);
     font-size: 11px;
     line-height: 1;
     letter-spacing: 0.08em;
     white-space: nowrap;
     color: #9aa6b2;
-    pointer-events: none;
     margin-top: 2px;
     transition:
       color 0.3s,
       opacity 0.2s;
   }
-  #menu .mlab[data-tone="above"] {
+  #menu .mmark[data-tone="above"] .mlab {
     color: var(--color-ink);
   }
-  #menu .mlab[data-tone="cur"] {
+  #menu .mmark[data-tone="cur"] .mlab {
+    color: var(--color-sky1);
+  }
+  #menu .mmark[data-tone="cur"] .mline {
+    background: var(--color-sky1);
+  }
+  /* the stop after yours: a green line and a small NEXT tag under its name */
+  #menu .mmark[data-next] .mline {
+    background: #45b417;
+  }
+  #menu .mmark[data-next] .mlab::after {
+    content: "NEXT ›";
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    font: 700 9px ui-monospace, Menlo, monospace;
+    letter-spacing: 0.18em;
+    color: #3a9a12;
+  }
+  #menu .mmark.hov .mline,
+  #menu .mmark:hover .mline {
+    width: 4px;
+    background: var(--color-sky2);
+  }
+  #menu .mmark.hov .mlab {
     color: var(--color-sky1);
   }
   /* while the flight runs they wait hidden, then fade in as the map un-hides (instant in calm) */
-  #menu .mmap.mhide .mlab,
-  #menu .mmap.mhide .mprog {
+  #menu .mmap.mhide .mmark {
     opacity: 0;
     transition: none;
   }
@@ -772,17 +807,9 @@ html.cur-off .cur-tag {
     border-radius: 999px;
     border: 1px solid #1a4cae;
     pointer-events: none;
-    background: linear-gradient(90deg, #1d56c9 0%, #4f93f0 30%, #a9d0ff 50%, #4f93f0 70%, #1d56c9 100%);
-  }
-  #menu .you::before {
-    content: "";
-    position: absolute;
-    left: 2px;
-    top: 4px;
-    bottom: 4px;
-    width: 3px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.65);
+    background:
+      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0 3px, rgba(20, 70, 170, 0.08) 3px 6px),
+      linear-gradient(90deg, #1d56c9 0%, #4f93f0 30%, #a9d0ff 50%, #4f93f0 70%, #1d56c9 100%);
   }
   #menu .you::after {
     content: "YOU";
@@ -803,6 +830,7 @@ html.cur-off .cur-tag {
   }
   #mapFly .mtrack,
   #mapFly .mseg,
+  #mapFly .mgreen,
   #mapFly .you {
     position: absolute;
     margin: 0;
@@ -820,8 +848,7 @@ html.cur-off .cur-tag {
       opacity 0.25s 0.18s;
   }
   #menu .mmap.mcollapse .you,
-  #menu .mmap.mcollapse .mprog,
-  #menu .mmap.mcollapse .mlab {
+  #menu .mmap.mcollapse .mmark {
     opacity: 0;
     transition: opacity 0.2s;
   }
@@ -846,7 +873,6 @@ html.cur-off .cur-tag {
     #menu .mlab {
       font-size: 10px;
       letter-spacing: 0.05em;
-      right: calc(100% + 15px);
     }
   }
   @media (max-width: 640px) {

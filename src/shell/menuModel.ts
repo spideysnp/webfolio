@@ -2,8 +2,9 @@
  * The menu's content and its page map, as pure functions (mockup "MENU").
  * The site reads as one path: Home's four sections, then Projects, then
  * Contact. The map is one continuous track with a region per stop (Home's
- * sized by section length); YOU marks the spot and a progress line runs
- * down to it.
+ * sized by section length); YOU marks the spot and the track fills green
+ * down to it. Beside it each stop has a marker (a line the length of its
+ * region and its name) that goes there on click; the one after yours says next.
  */
 import { projects } from '../content/projects';
 import { clamp } from '../engine/math';
@@ -113,9 +114,14 @@ export function mapValues(page: string, segs: MapSeg[], homeH: number[], sy: num
   return { f, youY, here, read: page === '/projects' ? 'ON PROJECTS' : `${Math.round(pageP * 100)}% READ` };
 }
 
-/** Where the progress line ends: the knob's centre (it starts at the top of the track). */
+/** Where the green progress fill ends: the knob's centre (it starts at the top of the track). */
 export function progressEnd(youY: number): number {
   return youY;
+}
+
+/** The stop after the one you're at (its marker says "next"), or -1 at the end. */
+export function nextStopIndex(here: number, n = MENU_ITEMS.length): number {
+  return here + 1 < n ? here + 1 : -1;
 }
 
 /** Each label's tone for the stop you're at. */

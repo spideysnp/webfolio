@@ -39,16 +39,19 @@ Read this first in a new chat. It records where the work stands as of **round 44
   inside); the frame reaches out ~18 px and holds within 26 px. Bubbles are excluded (hero bubbles, nav links, menu/close bubbles).
   Plan 3: over the nav, menu button, menu or scrollbar ("own ground") the frame only follows what is under the pointer — it never
   holds or reaches to a tile behind them (the "Projects nav click" fix); inside one own-ground area (e.g. the open menu) it still holds.
-- **Scrollbar** (Plan 3, after `new-refs/pics/nav-bar.jpg`): 14 px light-grey rounded track, blue glossy capsule thumb with a white
-  highlight stripe, two small arrow buttons at the foot (each glides 0.6 × window height); no green fill. The `role="scrollbar"` is on
+- **Scrollbar** (Plan 3, after `new-refs/pics/nav-bar.jpg`): 14 px light-grey rounded track, blue glossy capsule thumb (dark rim,
+  light middle, faint horizontal ripples; no stripe), two small arrow buttons at the foot (each glides 0.6 × window height); no green fill. The `role="scrollbar"` is on
   an inner track div so the arrows stay announceable. Glows blue while held.
 - **Menu** (Plan 3): two white panes close from top and bottom; once shut, a full backing layer hides the seam line (and stays until
   the panes part on close). Head reads "Menu"; plain rows Home, About, Pipeline, Say hi, Projects, Contact in Audiowide (stand-in for
   Phenotype) with a green dot on the current one; preview beside the hovered item. **Page map**: one continuous grey track (same look as
-  the scrollbar) split by hairlines into six regions, blue capsule YOU knob, a thin grey progress line on its left down to the knob,
-  section labels in Racing Sans One (stand-in for Bicrode): ink above you, blue for the current, grey below. Opening: the scrollbar
-  (track + knob) flies into the map — also from a project page; the Projects grid (no scrollbar) draws the map in top-down. Picking an
-  item glides knob + line together (0.85 s), then closes. Narrow screens: column narrows at ≤900 px, preview hidden at ≤640 px.
+  the scrollbar) split by hairlines into six regions, blue capsule YOU knob; **progress is the knob**, with the track
+  filled green from the top down to it. On the left, a **marker per section**: a grey line the length of its region plus its name in
+  Racing Sans One (stand-in for Bicrode) — ink above you, blue for the current, grey below; the section after yours has a green line
+  and a "NEXT ›" tag; clicking a marker goes there like its row. Opening: the scrollbar
+  (track + knob) flies into the map — also from a project page; the Projects grid (no scrollbar) draws the map in top-down and the knob slides down
+  from the top with the green behind it (on the flight the green grows as the knob lands). Picking an
+  item glides knob + green together (0.85 s), then closes. Narrow screens: column narrows at ≤900 px, preview hidden at ≤640 px.
 - **Page change:** bubble flood (340 realistic soap bubbles over a water wash) with `bubble-sound-transition.mp3` (first 2.3 s, 30 ms fade).
 - **Sounds:** Web Audio, every effect at its own 15% (master untouched). Pops pick one of `bubble-pop1/2/3.mp3` at random.
 - **Keyboard:** ↓ → Space forward, ↑ ← Shift+Space back, one stop at a time (ease-out, starts instantly).

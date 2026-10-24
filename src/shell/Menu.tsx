@@ -34,6 +34,7 @@ import {
   MENU_TITLE,
   pageKey,
   PREVIEW_LABELS,
+  nextStopIndex,
   progressEnd,
   type MapSeg,
   type MapValues,
@@ -81,12 +82,12 @@ export default function Menu() {
   const mapRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const youRef = useRef<HTMLDivElement>(null);
-  const progRef = useRef<HTMLDivElement>(null);
+  const greenRef = useRef<HTMLDivElement>(null);
   const readRef = useRef<HTMLDivElement>(null);
   const sideRef = useRef<HTMLDivElement>(null);
   const prevRef = useRef<HTMLDivElement>(null);
   const segRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const labRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const markRefs = useRef<(HTMLDivElement | null)[]>([]);
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
 
   const pageRef = useRef(page);
@@ -112,20 +113,25 @@ export default function Menu() {
   // ------------------------------------------------------------ the map (imperative: no re-render per glide frame)
 
   const segEls = () => segRefs.current.filter((s): s is HTMLDivElement => !!s);
-  const labEls = () => labRefs.current.filter((s): s is HTMLSpanElement => !!s);
+  const markEls = () => markRefs.current.filter((s): s is HTMLDivElement => !!s);
   const homeH = () => homeHeights(HOME_IDS.map((id) => layout.box(id).h), vh());
   const valuesFor = (pg: string): MapValues => mapValues(pg, geo.current, homeH(), layout.sy, vh(), layout.docH);
 
-  /** Knob and progress line at `y` (they always move together). */
+  /** Knob and green fill at `y` (they always move together). */
   const placeYou = (y: number) => {
     if (youRef.current) youRef.current.style.top = `${y}px`;
-    if (progRef.current) progRef.current.style.height = `${progressEnd(y)}px`;
+    if (greenRef.current) greenRef.current.style.height = `${progressEnd(y)}px`;
   };
 
   const applyMap = (v: MapValues, pg: string) => {
     placeYou(v.youY);
     const tones = mapTones(v.here);
-    labEls().forEach((l, i) => (l.dataset.tone = tones[i]));
+    const next = nextStopIndex(v.here);
+    markEls().forEach((m, i) => {
+      m.dataset.tone = tones[i];
+      if (i === next) m.dataset.next = '';
+      else delete m.dataset.next;
+    });
     if (readRef.current) readRef.current.textContent = v.read;
     mapPage.current = pg;
   };
@@ -138,7 +144,10 @@ export default function Menu() {
       s.style.top = `${geo.current[i].top}px`;
       s.style.height = `${geo.current[i].h}px`;
     });
-    labEls().forEach((l, i) => (l.style.top = `${geo.current[i].top}px`));
+    markEls().forEach((m, i) => {
+      m.style.top = `${geo.current[i].top}px`;
+      m.style.height = `${geo.current[i].h}px`;
+    });
     const v = valuesFor(pg);
     applyMap(v, pg);
     return v;
@@ -146,9 +155,9 @@ export default function Menu() {
 
   const parts = (): FlyParts | null => {
     const menu = menuRef.current, col = colRef.current, map = mapRef.current, track = trackRef.current, you = youRef.current;
-    const prog = progRef.current;
-    if (!menu || !col || !map || !track || !you || !prog) return null;
-    return { menu, col, map, track, you, prog, labels: labEls(), segs: segEls(), geo: geo.current, page: pageRef.current };
+    const green = greenRef.current;
+    if (!menu || !col || !map || !track || !you || !green) return null;
+    return { menu, col, map, track, you, green, marks: markEls(), segs: segEls(), geo: geo.current, page: pageRef.current };
   };
 
   // Cleared in place (never replaced), so the unmount cleanup always sees the live tasks.
@@ -213,7 +222,7 @@ export default function Menu() {
     if (!a || a === document.body || menuRef.current?.contains(a)) btnRef.current?.focus({ preventScroll: true });
   };
 
-  /** The knob and the progress line glide together to where you're going, then the menu closes. */
+  /** The knob and the green fill glide together to where you're going, then the menu closes. */
   const glideMapThenClose = (pg: string, target?: MapValues) => {
     const v = target ?? valuesFor(pg);
     const you = youRef.current;
@@ -439,8 +448,9 @@ export default function Menu() {
         <div className="mmapcol" ref={colRef} aria-hidden="true">
           <small>PAGE MAP</small>
           <div className="mmap" ref={mapRef}>
-            {/* One continuous track; each region stands for a stop and chooses it on click. */}
+            {/* One continuous track, green down to the knob; each region stands for a stop and chooses it on click. */}
             <div className="mtrack" ref={trackRef}>
+              <div className="mgreen" ref={greenRef} />
               {PREVIEW_LABELS.map((name, i) => (
                 <div
                   key={name}
@@ -455,17 +465,22 @@ export default function Menu() {
                 />
               ))}
             </div>
-            <div className="mprog" ref={progRef} />
+            {/* Beside the track, a marker per stop: a line the length of its region and its name; the one after yours says next. */}
             {PREVIEW_LABELS.map((name, i) => (
-              <span
+              <div
                 key={name}
                 ref={(el) => {
-                  labRefs.current[i] = el;
+                  markRefs.current[i] = el;
                 }}
-                className="mlab font-heavy"
+                className={i === prev ? 'mmark hov' : 'mmark'}
+                data-cursor={`go to ${name.toLowerCase()}`}
+                data-boxable=""
+                onPointerEnter={() => setPrev(i)}
+                onClick={() => choose(i)}
               >
-                {name}
-              </span>
+                <i className="mline" />
+                <span className="mlab font-heavy">{name}</span>
+              </div>
             ))}
             <div className="you" ref={youRef} />
           </div>

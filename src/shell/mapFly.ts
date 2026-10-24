@@ -4,10 +4,12 @@
  * region starts as the stretch of the track it stands for (Home's sections at
  * their share of it; on Contact or a project page the whole track is that
  * page's region), the knob is the YOU marker, and copies of them all fly to
- * their places in the menu together. Closing flies back. Real sizes are
- * animated (not a stretched picture), so corners and outlines stay crisp.
- * On the projects grid (no scrollbar) the map draws in top-down once the panes
- * have shut, and closing squeezes the track into a line.
+ * their places in the menu together, the green fill growing down to the knob
+ * as it lands. Closing flies back. Real sizes are animated (not a stretched
+ * picture), so corners and outlines stay crisp. On the projects grid (no
+ * scrollbar) the map draws in top-down once the panes have shut and the knob
+ * slides down to its spot with the green behind it; closing squeezes the track
+ * into a line.
  */
 import { animate } from 'motion/mini';
 import { isCalm } from '../engine/calm';
@@ -30,9 +32,10 @@ export type FlyParts = {
   track: HTMLElement;
   segs: HTMLElement[];
   you: HTMLElement;
-  /** The progress line and the section labels (they appear with the map; they don't fly). */
-  prog: HTMLElement;
-  labels: HTMLElement[];
+  /** The green fill down to the knob (inside the track). */
+  green: HTMLElement;
+  /** The stop markers beside the track (they appear with the map; they don't fly). */
+  marks: HTMLElement[];
   /** The map's segment boxes (map-relative), for the projects-grid reveal. */
   geo: MapSeg[];
   /** pageKey() of the page showing. */
@@ -40,15 +43,15 @@ export type FlyParts = {
 };
 
 type Box = { left: number; top: number; width: number; height: number; opacity?: number };
-type Rects = { track: Box; segs: Box[]; you: Box };
+type Rects = { track: Box; segs: Box[]; green: Box; you: Box };
 type Controls = { stop: () => void; finished: Promise<unknown> };
 
 let job = 0;
 let layer: HTMLElement | null = null;
 let running: Controls[] = [];
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
-/** Elements the projects-grid reveal writes inline styles on (cleared when it ends or is cut short). */
-let revealed: HTMLElement[] = [];
+/** Elements the projects-grid reveal writes inline styles on, with the top/height to put back if it is cut short. */
+let revealed: { el: HTMLElement; top: string; height: string }[] = [];
 
 /** WAAPI is there (not in jsdom); without it everything snaps. */
 const canAnimate = () => typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
@@ -99,12 +102,15 @@ function barRects(page: string): Rects | null {
   }
   // The track copy is the bar's outline down to the arrow cap.
   const track = { left: S.left, top: S.top, width: S.width, height: H + 2 * bar.clientTop };
-  return { track, segs, you: rectOf(thumb) };
+  // The scrollbar has no green: it grows from nothing at the top of the track.
+  const green = { left, top: top0, width, height: 0 };
+  return { track, segs, green, you: rectOf(thumb) };
 }
 
 const mapRects = (p: FlyParts): Rects => ({
   track: rectOf(p.track),
   segs: p.segs.map((s) => ({ ...rectOf(s), opacity: 1 })),
+  green: rectOf(p.green),
   you: rectOf(p.you),
 });
 
@@ -115,9 +121,11 @@ export function cancelFly(): void {
   job++;
   for (const a of running) a.stop();
   running = [];
-  for (const el of revealed) {
+  for (const { el, top, height } of revealed) {
     el.style.clipPath = '';
     el.style.opacity = '';
+    el.style.top = top;
+    el.style.height = height;
   }
   revealed = [];
   layer?.remove();
@@ -145,6 +153,7 @@ function fly(p: FlyParts, from: Rects, to: Rects, delay: number, dur: number, do
     running.push(animate(c, tween(a, b), opt));
   };
   copy('mtrack', from.track, to.track);
+  copy('mgreen', from.green, to.green);
   p.segs.forEach((_, i) => copy('mseg', from.segs[i], to.segs[i]));
   copy('you', from.you, to.you);
   Promise.all(running.map((a) => a.finished)).then(
@@ -182,8 +191,8 @@ export function morphOpen(p: FlyParts): void {
     col.classList.add('show');
     const H = map.clientHeight || 1;
     // The final values are committed inline; clear them so the closing squeeze's CSS applies.
-    const run = (el: HTMLElement, kf: Record<string, string[] | number[]>, duration: number, delay: number, ease?: typeof EASE_OUT_SOFT) => {
-      revealed.push(el);
+    const run = (el: HTMLElement, kf: Record<string, string[] | number[]>, duration: number, delay: number, ease?: typeof EASE_OUT_SOFT | typeof EASE_MENU) => {
+      revealed.push({ el, top: el.style.top, height: el.style.height });
       const a = animate(el, kf, { duration: duration / 1000, delay: delay / 1000, ease });
       running.push(a);
       a.finished.then(() => {
@@ -194,11 +203,13 @@ export function morphOpen(p: FlyParts): void {
     const sweep = { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0% 0)'], opacity: [0.3, 1] };
     // The track sweeps down over the span the regions used to draw in (760 ms on, 360 ms + 520 ms down the bar).
     run(p.track, sweep, 360 + 520, 760, EASE_OUT_SOFT);
-    // Each label comes in as the sweep reaches its region's top; the line follows it down to the knob.
-    p.labels.forEach((l, i) => run(l, { opacity: [0, 1] }, 360, 760 + ((p.geo[i]?.top ?? 0) / H) * 520, EASE_OUT_SOFT));
-    run(p.prog, sweep, 360 + 520, 760, EASE_OUT_SOFT);
+    // Each marker comes in as the sweep reaches its region's top.
+    p.marks.forEach((m, i) => run(m, { opacity: [0, 1] }, 360, 760 + ((p.geo[i]?.top ?? 0) / H) * 520, EASE_OUT_SOFT));
+    // The knob slides in from the top of the track to its spot, the green filling behind it.
     const youTop = parseFloat(p.you.style.top) || 0;
-    run(p.you, { opacity: [0, 1] }, 260, 760 + (youTop / H) * 520 + 200);
+    const slide = 420 + (youTop / H) * 380;
+    run(p.you, { top: ['0px', `${youTop}px`], opacity: [0, 1] }, slide, 900, EASE_MENU);
+    run(p.green, { height: ['0px', `${youTop}px`] }, slide, 900, EASE_MENU);
     return;
   }
   const from = barRects(p.page);

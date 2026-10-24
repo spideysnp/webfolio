@@ -388,10 +388,10 @@ describe('the scrollbar to map morph', () => {
     fireEvent.click(menuButton());
     const fly = document.getElementById('mapFly');
     expect(fly).not.toBeNull();
-    // The whole track flies with the knob; no green layer.
+    // The whole track flies with the knob, and the green grows from nothing at the track's top.
     expect(fly!.querySelector('.mtrack')).not.toBeNull();
     expect(fly!.querySelector('.you')).not.toBeNull();
-    expect(fly!.querySelector('.g')).toBeNull();
+    expect(parseFloat(fly!.querySelector<HTMLElement>('.mgreen')!.style.height)).toBe(0);
     // On a project page the whole bar is the Projects region.
     const segs = fly!.querySelectorAll<HTMLElement>('.mseg');
     expect(segs).toHaveLength(6);
@@ -423,29 +423,41 @@ describe('the scrollbar to map morph', () => {
   });
 });
 
-it('labels: above the knob ink, current sky1, below grey', () => {
+it('markers: a name and line per stop, toned by the knob, the next one flagged, click goes there', () => {
   stubPage({ sy: 0, docH: 800 });
   renderAt('/projects');
   fireEvent.click(menuButton());
-  const labs = [...panel().querySelectorAll<HTMLElement>('.mmap .mlab')];
+  const marks = [...panel().querySelectorAll<HTMLElement>('.mmap .mmark')];
+  const labs = marks.map((m) => m.querySelector<HTMLElement>('.mlab')!);
   expect(labs.map((l) => l.textContent)).toEqual(['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact']);
   labs.forEach((l) => expect(l).toHaveClass('font-heavy'));
-  expect(labs.map((l) => l.dataset.tone)).toEqual(['above', 'above', 'above', 'above', 'cur', 'below']);
-  // Each label sits at its region's top.
+  marks.forEach((m) => expect(m.querySelector('.mline')).not.toBeNull());
+  expect(marks.map((m) => m.dataset.tone)).toEqual(['above', 'above', 'above', 'above', 'cur', 'below']);
+  // On Projects, Contact is next.
+  expect(marks.map((m) => 'next' in m.dataset)).toEqual([false, false, false, false, false, true]);
+  // Each marker spans its region.
   const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
-  labs.forEach((l, i) => expect(l.style.top).toBe(segs[i].style.top));
-  // The regions' cursor labels are the section names.
+  marks.forEach((m, i) => {
+    expect(m.style.top).toBe(segs[i].style.top);
+    expect(m.style.height).toBe(segs[i].style.height);
+  });
+  // The regions' cursor labels are the section names; the markers say where they go.
   expect([...segs].map((s) => s.dataset.cursor)).toEqual(['home', 'about', 'pipeline', 'say hi', 'projects', 'contact']);
+  expect(marks[5].dataset.cursor).toBe('go to contact');
+  // Clicking a marker goes there like its row.
+  fireEvent.click(marks[5]);
+  act(() => vi.advanceTimersByTime(1500));
+  expect(getShell().menuOpen).toBe(false);
 });
 
-it('calm: the progress line and knob are drawn in their end state', () => {
+it('calm: the green fill and knob are drawn in their end state', () => {
   setCalm(true);
   stubPage({ sy: 0, docH: 800 });
   renderAt('/projects');
   fireEvent.click(menuButton());
   expect(document.getElementById('mapFly')).toBeNull();
   const you = panel().querySelector<HTMLElement>('.mmap .you')!;
-  const prog = panel().querySelector<HTMLElement>('.mmap .mprog')!;
+  const prog = panel().querySelector<HTMLElement>('.mmap .mtrack .mgreen')!;
   const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
   const mid = parseFloat(segs[4].style.top) + parseFloat(segs[4].style.height) / 2;
   expect(parseFloat(you.style.top)).toBeCloseTo(mid);
@@ -456,12 +468,12 @@ it('calm: the progress line and knob are drawn in their end state', () => {
   expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
 });
 
-it('the progress line glides with the knob when an item is chosen', () => {
+it('the green fill glides with the knob when an item is chosen', () => {
   stubPage({ sy: 5888, docH: 8160 });
   renderAt('/');
   fireEvent.click(menuButton());
   const you = panel().querySelector<HTMLElement>('.mmap .you')!;
-  const prog = panel().querySelector<HTMLElement>('.mmap .mprog')!;
+  const prog = panel().querySelector<HTMLElement>('.mmap .mtrack .mgreen')!;
   expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
   const start = parseFloat(you.style.top);
   fireEvent.click(item('Contact'));
