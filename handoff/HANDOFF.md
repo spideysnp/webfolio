@@ -36,15 +36,22 @@ Read this first in a new chat. It records where the work stands as of **round 44
 **Global**
 - Top bar (Home · Projects · Contact) top-right as a clear soap-bubble capsule with a springy pill; round glass **menu button** to its right.
 - **Cursor:** white corner brackets + lagging bubble dot + label tag. Clickable items get framed (brackets wrap the item, dot moves freely
-  inside). Bubbles are excluded (hero bubbles, nav links, menu/close bubbles, `.bubbly` buttons). Pipeline: player buttons framed, stage
-  names frame their grey dot, only the slider **knob** is framed (hovering the bar does nothing).
-- **Scrollbar:** custom; silver knob (the pipeline knob stood upright) with a green fill down to it; green glow while held. Also used on the
-  open project view (the browser's bar is hidden there).
-- **Menu:** two white panes close from top and bottom, then a numbered list (Home, About, Pipeline, Say hi, Projects, Contact), a preview
-  beside the hovered item, a **page map** (one segment per stop, green fill = everything before you, silver knob = YOU, "% READ"),
-  email + GitHub + LinkedIn in the footer. Opening: the scrollbar flies/morphs into the page map (on Projects the map draws in top-down
-  after the panes shut). Picking an item: the map's knob and green glide together as one bar (0.85 s), then the menu closes and flies back
-  into the scrollbar. Exit: rows slide down one by one (bottom first), then panes open. The menu button's two lines turn into an X.
+  inside); the frame reaches out ~18 px and holds within 26 px. Bubbles are excluded (hero bubbles, nav links, menu/close bubbles).
+  Plan 3: over the nav, menu button, menu or scrollbar ("own ground") the frame only follows what is under the pointer — it never
+  holds or reaches to a tile behind them (the "Projects nav click" fix); inside one own-ground area (e.g. the open menu) it still holds.
+- **Scrollbar** (Plan 3, after `new-refs/pics/nav-bar.jpg`): 14 px light-grey rounded track, blue glossy capsule thumb (dark rim,
+  light middle, faint horizontal ripples; no stripe), two small arrow buttons at the foot (each glides 0.6 × window height); no green fill. The `role="scrollbar"` is on
+  an inner track div so the arrows stay announceable. Glows blue while held.
+- **Menu** (Plan 3): two white panes close from top and bottom; once shut, a full backing layer hides the seam line (and stays until
+  the panes part on close). Head reads "Menu"; plain rows Home, About, Pipeline, Say hi, Projects, Contact in Audiowide (stand-in for
+  Phenotype) with a green dot on the current one; preview beside the hovered item. **Page map**: one continuous grey track (same look as
+  the scrollbar) split by hairlines into six regions, blue capsule YOU knob; **progress is the knob**, with the track
+  filled green from the top down to it. On the left, a **marker per section**: a grey line the length of its region plus its name in
+  Racing Sans One (stand-in for Bicrode) — ink above you, blue for the current, grey below; the section after yours has a green line
+  and a "NEXT ›" tag; clicking a marker goes there like its row. Opening: the scrollbar
+  (track + knob) flies into the map — also from a project page; the Projects grid (no scrollbar) draws the map in top-down and the knob slides down
+  from the top with the green behind it (on the flight the green grows as the knob lands). Picking an
+  item glides knob + green together (0.85 s), then closes. Narrow screens: column narrows at ≤900 px, preview hidden at ≤640 px.
 - **Page change:** bubble flood (340 realistic soap bubbles over a water wash) with `bubble-sound-transition.mp3` (first 2.3 s, 30 ms fade).
 - **Sounds:** Web Audio, every effect at its own 15% (master untouched). Pops pick one of `bubble-pop1/2/3.mp3` at random.
 - **Keyboard:** ↓ → Space forward, ↑ ← Shift+Space back, one stop at a time (ease-out, starts instantly).
@@ -123,6 +130,8 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Fonts: Phenotype and Bicrode have no free legitimate copies, so free SIL OFL 1.1 stand-ins are self-hosted (Fontsource,
   Latin only, pinned 5.3.0): Audiowide → `font-wide` (for "Phenotype": menu titles) and Racing Sans One → `font-heavy`
   (for "Bicrode": map titles). Tailwind 4 only emits a theme variable once a `font-wide`/`font-heavy` utility is used.
+- Plan 3 (quick fixes) done on local branch `build/quick-fixes`. Say hi port must leave out the readout and the "move the
+  cursor" hint (mockup only). Next: Hero (centred liquid-metal title).
 - Suggested split: quick fixes (menu line/labels/one-piece map bar, Say hi readout, Projects nav click, project view →
   map morph, scrollbar per nav-bar.jpg) → Hero (centred liquid-metal title) → HUD section → About (ML graphic with step
   anchors) + Pipeline (5-button WMP bar) → Projects (aqua-lamp background with fish, left/right only, screen overlay,
@@ -159,6 +168,7 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Map fills are always "everything above a line" (`fillLine`), which is what lets the knob and the green move as one.
 
 ## Round log (newest first, one line each)
+- Plan 3 (build): cursor own-ground rule, nav-bar.jpg scrollbar, menu labels/fonts/no seam, one-piece page map — 190 tests.
 - Plan 2 (build): shell & navigation on `build/shell` — 163 tests; Motion 14.0.0; every task reviewed + final review.
 - 44: ribbons follow scroll again (0.3×) but freeze in Say hi; project close = resized fly frame (no squash/re-crop); About replaced
   with the token → attention → network → answer-cards build-up (640vh, was 220vh with placeholder paragraphs).

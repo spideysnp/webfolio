@@ -1,21 +1,20 @@
 /**
- * The Aero scrollbar: glass track, green fill down to the knob's middle, a
- * silver knob with green end caps. A frame task writes the knob and fill only
- * when they change; the track's own height is read on layout changes only.
+ * The Aero scrollbar (new-refs nav-bar.jpg): a light grey rounded track, a blue
+ * glossy capsule knob and an arrow cap at the foot. A frame task writes the
+ * knob only when it changes; the track's height is read on layout changes only.
  */
 import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 import { layout } from '../engine/layout';
 import { addFrameTask } from '../engine/loop';
 import { clamp } from '../engine/math';
-import { glideTo, setScrollbarHeld } from './scroll';
-import { PAGE_CONTENT_ID, thumbGeometry } from './scrollbarModel';
+import { glideTarget, glideTo, setScrollbarHeld } from './scroll';
+import { ARROW_CAP, PAGE_CONTENT_ID, arrowStep, thumbGeometry } from './scrollbarModel';
 
 /** Live elements, for the menu's scrollbar ↔ page-map flight (Task 6). */
 // oxlint-disable-next-line react/only-export-components -- a shared ref object, not state; Fast Refresh of this one file is not worth a second module.
 export const sbarRefs = {
   bar: { current: null as HTMLDivElement | null },
-  fill: { current: null as HTMLDivElement | null },
   thumb: { current: null as HTMLDivElement | null },
 };
 
@@ -23,14 +22,11 @@ export const sbarRefs = {
 const setBar = (el: HTMLDivElement | null) => {
   sbarRefs.bar.current = el;
 };
-const setFill = (el: HTMLDivElement | null) => {
-  sbarRefs.fill.current = el;
-};
 const setThumb = (el: HTMLDivElement | null) => {
   sbarRefs.thumb.current = el;
 };
 
-type Drawn = { hidden: boolean; h: number; y: number; fill: number; now: number };
+type Drawn = { hidden: boolean; h: number; y: number; now: number };
 
 const vh = () => layout.vh || window.innerHeight;
 const scrollMax = () => Math.max(0, layout.docH - vh());
@@ -41,13 +37,16 @@ export default function Scrollbar() {
   const onProjects = matchPath({ path: '/projects', end: true }, pathname) !== null;
   const projectsRef = useRef(onProjects);
   const track = useRef(0);
-  const drawn = useRef<Drawn>({ hidden: false, h: -1, y: -1, fill: -1, now: -1 });
+  const drawn = useRef<Drawn>({ hidden: false, h: -1, y: -1, now: -1 });
   const drag = useRef<{ y: number; s: number } | null>(null);
+  // The scrollbar role sits on the track, not the wrapper: a scrollbar's children are
+  // presentational, and the arrow buttons must stay announced.
+  const roleEl = useRef<HTMLDivElement>(null);
 
   // Reads only refs, so any render's copy is current; called from effects and the frame task.
   const drawNow = () => {
-    const bar = sbarRefs.bar.current, fill = sbarRefs.fill.current, thumb = sbarRefs.thumb.current;
-    if (!bar || !fill || !thumb) return;
+    const bar = sbarRefs.bar.current, thumb = sbarRefs.thumb.current;
+    if (!bar || !thumb) return;
     const d = drawn.current;
     const g = projectsRef.current ? null : thumbGeometry(layout.docH, vh(), layout.sy, track.current);
     const hide = g === null;
@@ -64,26 +63,22 @@ export default function Scrollbar() {
       d.y = g.y;
       thumb.style.transform = `translateY(${g.y}px)`;
     }
-    if (g.fill !== d.fill) {
-      d.fill = g.fill;
-      fill.style.height = `${g.fill}px`;
-    }
     const v = clamp(Math.round((100 * layout.sy) / (layout.docH - vh())), 0, 100);
     if (v !== d.now) {
       d.now = v;
-      bar.setAttribute('aria-valuenow', String(v));
+      roleEl.current?.setAttribute('aria-valuenow', String(v));
     }
   };
 
-  // Track height: read on mount and on layout changes, never per frame. A hidden
-  // bar has no height, so it is shown for the read and restored.
+  // Track height (the bar above the arrow cap): read on mount and on layout
+  // changes, never per frame. A hidden bar has no height, so it is shown for the read and restored.
   useLayoutEffect(() => {
     const measureTrack = () => {
       const bar = sbarRefs.bar.current;
       if (!bar) return;
       const wasHidden = bar.hidden;
       if (wasHidden) bar.hidden = false;
-      track.current = bar.clientHeight;
+      track.current = Math.max(0, bar.clientHeight - ARROW_CAP);
       if (wasHidden) bar.hidden = true;
       drawNow();
     };
@@ -130,9 +125,9 @@ export default function Scrollbar() {
   const onBarDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     hold();
-    const r = e.currentTarget.getBoundingClientRect();
-    if (r.height <= 0) return;
-    const to = ((e.clientY - r.top) / r.height) * scrollMax() - vh() / 2;
+    const bar = e.currentTarget, r = bar.getBoundingClientRect();
+    if (track.current <= 0) return;
+    const to = (clamp(e.clientY - r.top - bar.clientTop, 0, track.current) / track.current) * scrollMax() - vh() / 2;
     glideTo(clamp(to, 0, scrollMax()), 'key');
   };
 
@@ -153,29 +148,47 @@ export default function Scrollbar() {
     drag.current = null;
   };
 
+  // Arrow buttons: 0.6 of the window per click, on from a running glide's target (a press on them doesn't cancel it).
+  // Label-only (data-bubbly), so the cursor never locks onto them and forwards a track click to them.
+  const onArrowDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation(); // not a track click
+  };
+  const step = (dir: 1 | -1) => {
+    const from = glideTarget() ?? window.scrollY;
+    glideTo(clamp(from + dir * arrowStep(vh()), 0, scrollMax()), 'key');
+  };
+
   return (
     <div
       id="sbar"
       ref={setBar}
       data-testid="sbar"
       data-cursor="scroll"
-      role="scrollbar"
-      aria-controls={PAGE_CONTENT_ID}
-      aria-orientation="vertical"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={0}
       onPointerDown={onBarDown}
     >
-      <div id="sfill" ref={setFill} />
       <div
-        id="sthumb"
-        ref={setThumb}
-        onPointerDown={onThumbDown}
-        onPointerMove={onThumbMove}
-        onPointerUp={onThumbUp}
-        onPointerCancel={onThumbUp}
-      />
+        ref={roleEl}
+        role="scrollbar"
+        aria-controls={PAGE_CONTENT_ID}
+        aria-orientation="vertical"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={0}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: ARROW_CAP }}
+      >
+        <div
+          id="sthumb"
+          ref={setThumb}
+          onPointerDown={onThumbDown}
+          onPointerMove={onThumbMove}
+          onPointerUp={onThumbUp}
+          onPointerCancel={onThumbUp}
+        />
+      </div>
+      <div id="sarrows">
+        <button type="button" className="sarrow up" aria-label="Scroll up" data-cursor="scroll" data-bubbly="" onPointerDown={onArrowDown} onClick={() => step(-1)} />
+        <button type="button" className="sarrow down" aria-label="Scroll down" data-cursor="scroll" data-bubbly="" onPointerDown={onArrowDown} onClick={() => step(1)} />
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { fillLine, mapSegments, mapShares, mapValues, MENU_ITEMS, MENU_SUB, whereAmI } from './menuModel';
+import { mapSegments, mapShares, mapTones, mapValues, MENU_ITEMS, MENU_SUB, nextStopIndex, PREVIEW_LABELS, progressEnd, whereAmI } from './menuModel';
 
 const HOME_H = [800, 1760, 3200, 1600];
 
@@ -8,17 +8,39 @@ it('lists the six stops in order', () => {
   expect(MENU_SUB[4]).toBe('12 projects · case files');
 });
 
+it('rows carry no numbers, and the preview labels are the plain section names', () => {
+  MENU_ITEMS.forEach((m) => expect(m).not.toHaveProperty('n'));
+  expect(PREVIEW_LABELS).toEqual(['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact']);
+});
+
 it('shares: Home sections by length in 72%, then 14% each for Projects and Contact', () => {
   expect(mapShares([800, 1760, 3200, 1600]).map((x) => +x.toFixed(4))).toEqual([0.0783, 0.1722, 0.313, 0.1565, 0.14, 0.14]);
 });
 
-it('segments stack with 5 px gaps and fill the bar', () => {
+it('segments sit flush in one continuous track and fill the bar', () => {
   const segs = mapSegments(600, HOME_H);
   expect(segs).toHaveLength(6);
   expect(segs[0].top).toBe(0);
-  for (let i = 1; i < 6; i++) expect(segs[i].top).toBeCloseTo(segs[i - 1].top + segs[i - 1].h + 5);
+  expect(segs.every((s, i, a) => i === 0 || Math.abs(s.top - (a[i - 1].top + a[i - 1].h)) < 1e-9)).toBe(true);
   expect(segs[5].top + segs[5].h).toBeCloseTo(600);
-  expect(segs[4].h).toBeCloseTo(0.14 * (600 - 25));
+  expect(segs[4].h).toBeCloseTo(0.14 * 600);
+});
+
+it('the progress line runs from the top of the track to the knob\'s centre', () => {
+  expect(progressEnd(212)).toBe(212);
+  expect(progressEnd(0)).toBe(0);
+});
+
+it('the next stop: the one after yours, none after Contact', () => {
+  expect(nextStopIndex(0)).toBe(1);
+  expect(nextStopIndex(4)).toBe(5);
+  expect(nextStopIndex(5)).toBe(-1);
+});
+
+it('label tones: above the knob, the current one, below', () => {
+  expect(mapTones(0)).toEqual(['cur', 'below', 'below', 'below', 'below', 'below']);
+  expect(mapTones(4)).toEqual(['above', 'above', 'above', 'above', 'cur', 'below']);
+  expect(mapTones(5)).toEqual(['above', 'above', 'above', 'above', 'above', 'cur']);
 });
 
 it('where am I', () => {
@@ -72,10 +94,4 @@ it('values stay finite when the page does not scroll', () => {
   // Unmeasured Home sections (all zero) must not divide by zero either.
   const v = mapValues('/', mapSegments(600, [0, 0, 0, 0]), [0, 0, 0, 0], 100, 800, 4000);
   for (const x of [...v.f, v.youY]) expect(Number.isFinite(x)).toBe(true);
-});
-
-it('fillLine: where the green ends', () => {
-  const segs = mapSegments(600, HOME_H);
-  expect(fillLine([1, 1, 0.5, 0, 0, 0], segs)).toBe(segs[2].top + 0.5 * segs[2].h);
-  expect(fillLine([1, 1, 1, 1, 1, 1], segs)).toBe(segs[5].top + segs[5].h);
 });

@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { setCalm } from '../engine/calm';
 import { layout } from '../engine/layout';
 import Menu from './Menu';
+import Scrollbar from './Scrollbar';
 import { getShell, setShell } from './shellState';
 
 function LocationProbe() {
@@ -246,4 +247,245 @@ it('while open, scroll keys do not scroll the page underneath', () => {
   }
   // Space on the close button still presses it.
   expect(fireEvent.keyDown(menuButton(), { key: ' ' })).toBe(true);
+});
+
+it('rows are named Home, About, Pipeline, Say hi, Projects, Contact with no numbers', () => {
+  renderAt('/');
+  fireEvent.click(menuButton());
+  const names = ['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact'];
+  const dialog = screen.getByRole('dialog', { name: 'Menu' });
+  const rows = [...dialog.querySelectorAll<HTMLAnchorElement>('.mi')];
+  expect(rows).toHaveLength(6);
+  rows.forEach((row, i) => {
+    expect(row).toHaveAccessibleName(names[i]);
+    expect(within(dialog).getByRole('link', { name: names[i] })).toBe(row);
+    expect(row.querySelector('.n')).toBeNull();
+    expect(row.querySelector('.t')).toHaveClass('font-wide');
+  });
+  expect(within(dialog).queryByText(/^0[1-6]$/)).toBeNull();
+  // The small line beside each title stays readable, as the row's description.
+  expect(rows[0]).toHaveAccessibleDescription('the top');
+  // Focus order is unchanged: the first row first, Tab to the next.
+  expect(document.activeElement).toBe(rows[0]);
+});
+
+it('the head reads "Menu"', () => {
+  renderAt('/');
+  const head = panel().querySelector('.mhead')!;
+  expect(head.textContent).not.toMatch(/\(06\)/);
+  expect(head.children[0].textContent).toBe('Menu');
+  expect(head.children[1].textContent).toBe('Esc to close');
+});
+
+it('the preview label is the plain section name', () => {
+  renderAt('/');
+  fireEvent.click(menuButton());
+  const small = () => panel().querySelector('.mprev small')!.textContent;
+  expect(small()).toBe('Home');
+  fireEvent.pointerEnter(item('About'));
+  expect(small()).toBe('About');
+  fireEvent.pointerEnter(item('Say hi'));
+  expect(small()).toBe('Say hi');
+});
+
+it('the seam backing appears once the panes have closed and stays until they part on close', () => {
+  renderAt('/');
+  const fill = () => panel().querySelector('.mfill')!;
+  expect(fill()).not.toHaveClass('show');
+  fireEvent.click(menuButton());
+  act(() => vi.advanceTimersByTime(690));
+  expect(fill()).not.toHaveClass('show');
+  expect(panel()).not.toHaveClass('filled');
+  act(() => vi.advanceTimersByTime(10));
+  expect(fill()).toHaveClass('show');
+  expect(panel()).toHaveClass('filled');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  // Kept while the rows slide out; dropped when the panes start parting (their 0.45 s delay).
+  act(() => vi.advanceTimersByTime(440));
+  expect(fill()).toHaveClass('show');
+  expect(panel()).toHaveClass('filled');
+  act(() => vi.advanceTimersByTime(10));
+  expect(fill()).not.toHaveClass('show');
+  expect(panel()).not.toHaveClass('filled');
+  // A quick reopen-and-close never leaves it showing.
+  fireEvent.click(menuButton());
+  act(() => vi.advanceTimersByTime(300));
+  fireEvent.keyDown(window, { key: 'Escape' });
+  act(() => vi.advanceTimersByTime(1000));
+  expect(fill()).not.toHaveClass('show');
+});
+
+it('calm: the backing shows at once', () => {
+  setCalm(true);
+  renderAt('/');
+  fireEvent.click(menuButton());
+  expect(panel().querySelector('.mfill')).toHaveClass('show');
+  expect(panel()).toHaveClass('filled');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(panel().querySelector('.mfill')).not.toHaveClass('show');
+});
+
+/** A fake WAAPI (jsdom has none), so the flight and the reveal run; nothing ever finishes. */
+function stubAnimate() {
+  const calls: { el: Element; keyframes: unknown }[] = [];
+  const fake = (el: Element, keyframes: unknown) => {
+    calls.push({ el, keyframes });
+    return {
+      play() {},
+      pause() {},
+      cancel() {},
+      finish() {},
+      commitStyles() {},
+      onfinish: null,
+      currentTime: 0,
+      playbackRate: 1,
+      playState: 'running',
+      startTime: 0,
+      effect: { getComputedTiming: () => ({ duration: 0 }), updateTiming() {} },
+      finished: new Promise(() => {}),
+    };
+  };
+  Element.prototype.animate = function (this: Element, k: unknown) {
+    return fake(this, k) as unknown as Animation;
+  } as typeof Element.prototype.animate;
+  return calls;
+}
+
+/** The menu with the real scrollbar beside it, on a page 8160 tall in an 800 window. */
+function renderWithBar(path: string) {
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+  vi.spyOn(window, 'scrollY', 'get').mockReturnValue(0);
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(8160);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('mmap') ? 600 : this.id === 'sbar' ? 726 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.id === 'sbar' ? 728 : 0;
+  });
+  layout.measure();
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Scrollbar />
+      <Menu />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+}
+
+describe('the scrollbar to map morph', () => {
+  let saved: typeof Element.prototype.animate;
+  beforeEach(() => {
+    saved = Element.prototype.animate;
+  });
+  afterEach(() => {
+    Element.prototype.animate = saved;
+  });
+
+  it('on a project page the menu flies the scrollbar into the map', () => {
+    const calls = stubAnimate();
+    renderWithBar('/projects/game-stats-api');
+    expect(screen.getByTestId('sbar')).not.toHaveAttribute('hidden');
+    fireEvent.click(menuButton());
+    const fly = document.getElementById('mapFly');
+    expect(fly).not.toBeNull();
+    // The whole track flies with the knob, and the green grows from nothing at the track's top.
+    expect(fly!.querySelector('.mtrack')).not.toBeNull();
+    expect(fly!.querySelector('.you')).not.toBeNull();
+    expect(parseFloat(fly!.querySelector<HTMLElement>('.mgreen')!.style.height)).toBe(0);
+    // On a project page the whole bar is the Projects region.
+    const segs = fly!.querySelectorAll<HTMLElement>('.mseg');
+    expect(segs).toHaveLength(6);
+    expect(parseFloat(segs[4].style.height)).toBeCloseTo(700);
+    expect(segs[4].style.opacity).toBe('1');
+    [0, 1, 2, 3, 5].forEach((i) => expect(parseFloat(segs[i].style.height)).toBe(0));
+    // No top-down reveal.
+    expect(calls.some((c) => JSON.stringify(c.keyframes).includes('inset('))).toBe(false);
+  });
+
+  it('on the projects grid it reveals the map top-down', () => {
+    const calls = stubAnimate();
+    renderWithBar('/projects');
+    expect(screen.getByTestId('sbar')).toHaveAttribute('hidden');
+    fireEvent.click(menuButton());
+    expect(document.getElementById('mapFly')).toBeNull();
+    expect(panel().querySelector('.mmapcol')).toHaveClass('show');
+    const track = panel().querySelector('.mmap .mtrack')!;
+    expect(calls.some((c) => c.el === track && JSON.stringify(c.keyframes).includes('inset('))).toBe(true);
+  });
+
+  it('on Contact the whole bar is the Contact region', () => {
+    stubAnimate();
+    renderWithBar('/contact');
+    fireEvent.click(menuButton());
+    const segs = document.getElementById('mapFly')!.querySelectorAll<HTMLElement>('.mseg');
+    expect(parseFloat(segs[5].style.height)).toBeCloseTo(700);
+    [0, 1, 2, 3, 4].forEach((i) => expect(parseFloat(segs[i].style.height)).toBe(0));
+  });
+});
+
+it('markers: a name and line per stop, toned by the knob, the next one flagged, click goes there', () => {
+  stubPage({ sy: 0, docH: 800 });
+  renderAt('/projects');
+  fireEvent.click(menuButton());
+  const marks = [...panel().querySelectorAll<HTMLElement>('.mmap .mmark')];
+  const labs = marks.map((m) => m.querySelector<HTMLElement>('.mlab')!);
+  expect(labs.map((l) => l.textContent)).toEqual(['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact']);
+  labs.forEach((l) => expect(l).toHaveClass('font-heavy'));
+  marks.forEach((m) => expect(m.querySelector('.mline')).not.toBeNull());
+  expect(marks.map((m) => m.dataset.tone)).toEqual(['above', 'above', 'above', 'above', 'cur', 'below']);
+  // On Projects, Contact is next.
+  expect(marks.map((m) => 'next' in m.dataset)).toEqual([false, false, false, false, false, true]);
+  // Each marker spans its region.
+  const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
+  marks.forEach((m, i) => {
+    expect(m.style.top).toBe(segs[i].style.top);
+    expect(m.style.height).toBe(segs[i].style.height);
+  });
+  // The regions' cursor labels are the section names; the markers say where they go.
+  expect([...segs].map((s) => s.dataset.cursor)).toEqual(['home', 'about', 'pipeline', 'say hi', 'projects', 'contact']);
+  expect(marks[5].dataset.cursor).toBe('go to contact');
+  // Clicking a marker goes there like its row.
+  fireEvent.click(marks[5]);
+  act(() => vi.advanceTimersByTime(1500));
+  expect(getShell().menuOpen).toBe(false);
+});
+
+it('calm: the green fill and knob are drawn in their end state', () => {
+  setCalm(true);
+  stubPage({ sy: 0, docH: 800 });
+  renderAt('/projects');
+  fireEvent.click(menuButton());
+  expect(document.getElementById('mapFly')).toBeNull();
+  const you = panel().querySelector<HTMLElement>('.mmap .you')!;
+  const prog = panel().querySelector<HTMLElement>('.mmap .mtrack .mgreen')!;
+  const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
+  const mid = parseFloat(segs[4].style.top) + parseFloat(segs[4].style.height) / 2;
+  expect(parseFloat(you.style.top)).toBeCloseTo(mid);
+  expect(parseFloat(prog.style.height)).toBeCloseTo(mid);
+  // Choosing Contact lands the knob and the line together at once.
+  fireEvent.click(item('Contact'));
+  expect(getShell().menuOpen).toBe(false);
+  expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
+});
+
+it('the green fill glides with the knob when an item is chosen', () => {
+  stubPage({ sy: 5888, docH: 8160 });
+  renderAt('/');
+  fireEvent.click(menuButton());
+  const you = panel().querySelector<HTMLElement>('.mmap .you')!;
+  const prog = panel().querySelector<HTMLElement>('.mmap .mtrack .mgreen')!;
+  expect(parseFloat(prog.style.height)).toBeCloseTo(parseFloat(you.style.top));
+  const start = parseFloat(you.style.top);
+  fireEvent.click(item('Contact'));
+  act(() => vi.advanceTimersByTime(400)); // mid-glide
+  const mid = parseFloat(you.style.top);
+  expect(parseFloat(prog.style.height)).toBeCloseTo(mid);
+  act(() => vi.advanceTimersByTime(1000));
+  expect(getShell().menuOpen).toBe(false);
+  const end = parseFloat(you.style.top);
+  expect(parseFloat(prog.style.height)).toBeCloseTo(end);
+  // At 400 ms the knob was on its way: strictly between where it started and where it landed.
+  expect(Math.abs(end - start)).toBeGreaterThan(1);
+  expect(mid).toBeGreaterThan(Math.min(start, end));
+  expect(mid).toBeLessThan(Math.max(start, end));
 });

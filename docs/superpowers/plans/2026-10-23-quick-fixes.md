@@ -35,7 +35,7 @@
 - Test: `src/shell/cursorTarget.test.ts`
 
 **Interfaces:**
-- Produces: `OWN_GROUND = 'header, #topnav, #menuBtn, #menu, #sbar, [data-cursor-own]'` and the rule: in `pickTarget`, when the element under the pointer is inside an interactive element (`a, button, input, select, textarea, label, summary, [role="button"]`) or inside `OWN_GROUND`, return its own `[data-cursor]` target only if that target is boxable, else `null`. Never fall through to the 26 px hold or the `NEAR` search in that case.
+- Produces: `OWN_GROUND = 'header, #topnav, #menuBtn, #menu, #sbar, [data-cursor-own]'` and the rule: in `pickTarget`, when the element under the pointer is inside an interactive element (the module's `INTERACTIVE` list: `a, button, input, select, textarea, label, summary, [role="button"], [tabindex]:not([tabindex="-1"]), [contenteditable]`) or inside `OWN_GROUND`, return its own `[data-cursor]` target: a frame if boxable, label-only if not (e.g. nav links, `#menuBtn`, `#sbar`), or `null` if it has none. The 26 px hold and the `NEAR` reach-out still apply, but only to candidates in the same own-ground root as the element under the pointer (`candidate.closest(OWN_GROUND) === under.closest(OWN_GROUND)`, and never when that root is `null`), so rows and map segments inside the open menu keep the frame while a tile outside never holds.
 
 - [ ] **Step 1: Write the failing tests**
 
