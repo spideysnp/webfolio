@@ -226,10 +226,9 @@ export function rescale(bubs: BubbleState[], k: number, W: number, H: number): v
   }
 }
 
-/** The element transform: position, then the squash along the bump angle plus a never-quite-still wobble. */
+/** The element transform: position, then the squash along the bump angle plus a never-quite-still wobble (none in calm). */
 export function bubbleTransform(s: BubbleState, t: number, calm: boolean): string {
-  const breathe = calm ? 0 : Math.sin(t / 900 + s.ph * 3) * 0.012;
-  const jig = s.wob * Math.sin(t / 60) * 0.08 + breathe;
+  const jig = calm ? 0 : s.wob * Math.sin(t / 60) * 0.08 + Math.sin(t / 900 + s.ph * 3) * 0.012;
   const deg = s.ang * 57.3;
   return `translate(${s.x - s.r}px, ${s.y - s.r}px) rotate(${deg}deg) scale(${1 - s.sq * 0.45 + jig}, ${1 + s.sq * 0.25 - jig}) rotate(${-deg}deg)`;
 }

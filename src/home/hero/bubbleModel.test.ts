@@ -143,3 +143,12 @@ describe('bubbleTransform', () => {
     expect(bubbleTransform(s, 0, true)).toBe('translate(80px, 80px) rotate(0deg) scale(0.91, 1.05) rotate(0deg)');
   });
 });
+
+describe('bubbleTransform in calm', () => {
+  it('ignores wobble and breathing, so a nudged bubble stays still', () => {
+    const s = mk(1, 100, 100, 20, { wob: 1, ph: 1 });
+    const a = bubbleTransform(s, 0, true);
+    expect(bubbleTransform(s, 1234, true)).toBe(a);
+    expect(a).toBe('translate(80px, 80px) rotate(0deg) scale(1, 1) rotate(0deg)');
+  });
+});
