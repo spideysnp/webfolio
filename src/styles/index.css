@@ -1022,7 +1022,6 @@ html.cur-off .cur-tag {
   .h-title h1 {
     margin: 0;
     line-height: 0;
-    filter: drop-shadow(0 0 22px rgba(255, 255, 255, 0.45));
   }
   .h-title svg {
     display: block;
