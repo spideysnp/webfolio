@@ -1038,6 +1038,9 @@ html.cur-off .cur-tag {
   html.calm .h-title .h-float {
     animation: none;
   }
+  #hero.off .h-title .h-float {
+    animation-play-state: paused;
+  }
   .h-title h1 {
     margin: 0;
     line-height: 0;
