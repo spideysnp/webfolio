@@ -2,11 +2,11 @@
  * The liquid-metal title without WebGL (it can be switched off in the browser):
  * the same shading as metalGL's shader, done in JS on a 2D canvas at 1× resolution.
  * The whole title is shaded once after each bake; after that each frame re-shades
- * only the box around the gap (where it was and where it is), a few thousand
- * pixels, so hovering stays cheap. The pointer's tilt is left out here: it would
+ * only the box around the gap and the droplets (where they were and where they
+ * are), so hovering stays cheap. The pointer's tilt is left out here: it would
  * mean re-shading the whole title every frame.
  */
-import { bakeField, type MetalFrame, type MetalRenderer } from './metalGL';
+import { bakeField, DROP_REACH, DROP_SLOTS, type MetalFrame, type MetalRenderer } from './metalGL';
 
 const sstep = (a: number, b: number, x: number) => {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -24,17 +24,29 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
   let field: Float32Array | null = null;
   let img: ImageData | null = null;
   let last: Box | null = null;
-  // the gap, in canvas px, for the pixel being shaded
+  // the gap and the droplets, in canvas px, for the pixels being shaded
   let hx = 0, hy = 0, hr = 0, ht = 0;
+  let drops: { x: number; y: number; reach: number }[] = [];
+  const live = () => hr > 0 || drops.length > 0;
 
-  // the gap's values over the box being shaded (and the margin its samples reach), each computed once
+  // what the gap takes out and the droplets add, over the box being shaded (and the margin its
+  // samples reach), each computed once: [0] for the outline, [1] for the tube profile
   let gb: Float32Array = new Float32Array(0), gx0 = 0, gy0 = 0, gw = 0, gh = 0;
-  const gapAt = (x: number, y: number) => {
-    const cx = Math.round(x) - gx0, cy = Math.round(y) - gy0;
-    return cx >= 0 && cy >= 0 && cx < gw && cy < gh ? gb[cy * gw + cx] : gap(x, y);
+  const deltaOf = (x: number, y: number, ch: 0 | 1) => {
+    let sum = 0;
+    for (const d of drops) {
+      const q2 = ((x - d.x) ** 2 + (y - d.y) ** 2) / (d.reach * d.reach);
+      if (q2 < 1) sum += (1 - q2) * (1 - q2);
+    }
+    const gp = gap(x, y);
+    return sum - (ch === 0 ? gp : gp * 0.8);
   };
-  const fillGap = (b: Box) => {
-    if (hr <= 0) {
+  const deltaAt = (x: number, y: number, ch: 0 | 1) => {
+    const cx = Math.round(x) - gx0, cy = Math.round(y) - gy0;
+    return cx >= 0 && cy >= 0 && cx < gw && cy < gh ? gb[(cy * gw + cx) * 2 + ch] : deltaOf(x, y, ch);
+  };
+  const fillDelta = (b: Box) => {
+    if (!live()) {
       gw = gh = 0;
       return;
     }
@@ -43,8 +55,22 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
     gy0 = b.y0 - Math.ceil(W * 0.012) - m;
     gw = b.x1 + m - gx0;
     gh = b.y1 + m - gy0;
-    if (gb.length < gw * gh) gb = new Float32Array(gw * gh);
-    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) gb[y * gw + x] = gap(gx0 + x + 0.5, gy0 + y + 0.5);
+    if (gb.length < gw * gh * 2) gb = new Float32Array(gw * gh * 2);
+    for (let y = 0; y < gh; y++) {
+      for (let x = 0; x < gw; x++) {
+        const i = (y * gw + x) * 2, px = gx0 + x + 0.5, py = gy0 + y + 0.5;
+        let sum = 0;
+        for (const d of drops) {
+          const dx = px - d.x, dy = py - d.y;
+          if (dx > d.reach || dx < -d.reach || dy > d.reach || dy < -d.reach) continue;
+          const q2 = (dx * dx + dy * dy) / (d.reach * d.reach);
+          if (q2 < 1) sum += (1 - q2) * (1 - q2);
+        }
+        const gp = gap(px, py);
+        gb[i] = sum - gp;
+        gb[i + 1] = sum - gp * 0.8;
+      }
+    }
   };
   const gap = (x: number, y: number) => {
     if (hr <= 0) return 0;
@@ -52,11 +78,10 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
     const wob = 1 + 0.06 * Math.sin(a * 3 + ht * 2.3) + 0.04 * Math.sin(a * 5 - ht * 3.1);
     return 1.25 * (1 - sstep(0.55, 1.35, Math.hypot(dx, dy) / (hr * wob)));
   };
-  /** The field at a pixel (clamped to the canvas): 0 = outline, 1 = tube profile, gap taken out. */
+  /** The field at a pixel (clamped to the canvas): 0 = outline, 1 = tube profile; gap out, droplets in. */
   const fv = (x: number, y: number, ch: 0 | 1) => {
     const cx = Math.min(W - 1, Math.max(0, Math.round(x))), cy = Math.min(H - 1, Math.max(0, Math.round(y)));
-    const v = field![(cy * W + cx) * 2 + ch], gp = hr > 0 ? gapAt(x, y) : 0;
-    return ch === 0 ? v - gp : v - gp * 0.8;
+    return field![(cy * W + cx) * 2 + ch] + (live() ? deltaAt(x, y, ch) : 0);
   };
   const height = (x: number, y: number) => {
     const d = Math.min(1, Math.max(0, (fv(x, y, 1) - 0.25) / 0.55));
@@ -92,7 +117,7 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
 
   /** Shade the pixels in `b` into `img`. */
   const shade = (b: Box) => {
-    fillGap(b);
+    fillDelta(b);
     const d = img!.data, e = 2, s = W * 0.02, shx = W * 0.004, shy = W * 0.012;
     for (let y = b.y0; y < b.y1; y++) {
       for (let x = b.x0; x < b.x1; x++) {
@@ -138,19 +163,21 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
     }
   };
 
-  /** The box the gap can change: its wobbly reach, the normal step and the shadow's offset. */
-  const gapBox = (): Box | null => {
-    if (hr <= 0) return null;
-    const reach = hr * 1.35 * 1.1 + 3;
-    return {
-      x0: Math.max(0, Math.floor(hx - reach)),
-      y0: Math.max(0, Math.floor(hy - reach)),
-      x1: Math.min(W, Math.ceil(hx + reach + W * 0.004)),
-      y1: Math.min(H, Math.ceil(hy + reach + W * 0.012)),
-    };
-  };
   const union = (a: Box | null, b: Box | null): Box | null =>
     !a ? b : !b ? a : { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+  /** A round thing's box, grown by the normal step and the shadow's offset, clipped to the canvas. */
+  const around = (x: number, y: number, reach: number): Box => ({
+    x0: Math.max(0, Math.floor(x - reach - 3)),
+    y0: Math.max(0, Math.floor(y - reach - 3)),
+    x1: Math.min(W, Math.ceil(x + reach + 3 + W * 0.004)),
+    y1: Math.min(H, Math.ceil(y + reach + 3 + W * 0.012)),
+  });
+  /** Everything the gap and the droplets can change this frame. */
+  const liveBox = (): Box | null => {
+    let b = hr > 0 ? around(hx, hy, hr * 1.35 * 1.1) : null;
+    for (const d of drops) b = union(b, around(d.x, d.y, d.reach));
+    return b;
+  };
 
   return {
     resize(w, h) {
@@ -161,18 +188,25 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
       field = bakeField(name, font, W, H, false);
       img = g.createImageData(W, H);
       hr = 0;
+      drops = [];
       last = null;
       if (field) shade({ x0: 0, y0: 0, x1: W, y1: H });
       g.putImageData(img, 0, 0);
     },
-    draw({ hole, t }: MetalFrame) {
+    draw({ hole, drops: ds, t }: MetalFrame) {
       if (!field || !img) return;
       hx = hole.x; hy = hole.y; hr = hole.r; ht = t;
-      const now = gapBox(), dirty = union(last, now);
+      drops = ds.slice(0, DROP_SLOTS).map((d) => ({ x: d.x, y: d.y, reach: d.r * DROP_REACH }));
+      const now = liveBox(), dirty = union(last, now);
       last = now;
       if (!dirty || dirty.x1 <= dirty.x0 || dirty.y1 <= dirty.y0) return;
       shade(dirty);
       g.putImageData(img, 0, 0, dirty.x0, dirty.y0, dirty.x1 - dirty.x0, dirty.y1 - dirty.y0);
+    },
+    metalAt(x, y) {
+      if (!field) return 0;
+      const cx = Math.round(x), cy = Math.round(y);
+      return cx < 0 || cy < 0 || cx >= W || cy >= H ? 0 : field[(cy * W + cx) * 2];
     },
     dispose() {
       field = null;

@@ -73,8 +73,12 @@ Read this first in a new chat. It records where the work stands as of **round 44
   The bake (~20 ms, `blurField`) runs once at load (twice only if the font wasn't ready) and after a resize settles. Each stroke is a round tube (normal strength 0.02 × width) whose normals mirror a small world: a
   lavender-grey sky with white cloud streaks, a bright haze on a thin dark horizon line, sandy ground with dark rocks; layered
   white highlights (pow 140 / 24 / 6), a contrast curve, sides a little darker as they turn away, thin dark edge line. No grid, not see-through (the earlier SVG version read as glass with a grid
-  and lagged on hover). The pointer subtracts a round field with a slightly rippling edge from both channels, so the metal
-  parts with rounded chrome walls and flows back together as the gap shrinks; the view tilts a little toward the pointer; the
+  and lagged on hover). The pointer subtracts
+  a round field with a slightly rippling edge, and the metal it pushes aside buds off as chrome droplets (metaball blobs
+  added to the same field, so they melt into each other and the letters): a ring of 4 every 0.45 R of travel over metal,
+  radius 0.22–0.4 R, pushed out to ~2.8 R from the pointer and kept a little apart; up to 16. When the pointer leaves they
+  flow back home and sink in as the gap shuts (`stepDrops` in `liquidModel.ts`). CIRILO itself is centred in the hero (the
+  subtitle hangs below it); the view tilts a little toward the pointer; the
   title bobs (`floaty`). It only draws while the gap or tilt moves (~1 ms per draw); idle it never draws. Where WebGL is
   switched off (the owner's Firefox has `webgl.disabled`), `metalCPU.ts` draws the same look on a 2D canvas at 1×: one
   full shade after each bake (~45 ms), then only the box around the gap per frame (~3.5 ms); no tilt. With no canvas at all

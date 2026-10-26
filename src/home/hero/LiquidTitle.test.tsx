@@ -34,6 +34,8 @@ let resizes: [number, number][] = [];
 const metal = () => ({
   resize: (w: number, h: number) => void resizes.push([w, h]),
   draw: (f: MetalFrame) => void draws.push(structuredClone(f)),
+  // metal everywhere, so droplets can bud anywhere around the gap
+  metalAt: () => 1,
   dispose: vi.fn(),
 });
 const last = () => draws[draws.length - 1];
@@ -170,4 +172,25 @@ it('releases the renderer on unmount', () => {
   const view = mount();
   view.unmount();
   expect(r.dispose).toHaveBeenCalled();
+});
+
+it('the metal under the pointer buds off droplets that are drawn, and they are gone after it leaves', () => {
+  mount();
+  over();
+  frames(40);
+  expect(last().drops.length).toBeGreaterThan(0);
+  fireEvent.pointerMove(window, { clientX: 550, clientY: 100 + 260 + 200, pointerType: 'mouse' });
+  frames(600, 1000);
+  expect(last().drops).toHaveLength(0);
+  const n = draws.length;
+  frames(60, 20000);
+  expect(draws).toHaveLength(n);
+});
+
+it('calm: no droplets', () => {
+  setCalm(true);
+  mount();
+  over();
+  frames(40);
+  expect(draws.every((d) => d.drops.length === 0)).toBe(true);
 });

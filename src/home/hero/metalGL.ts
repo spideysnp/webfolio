@@ -13,6 +13,8 @@
 export type MetalFrame = {
   /** Gap centre and radius in canvas CSS px (r 0 = closed). */
   hole: { x: number; y: number; r: number };
+  /** The droplets the gap pushed aside (centre and visible radius, canvas CSS px). */
+  drops: readonly { x: number; y: number; r: number }[];
   /** Reflection tilt from the pointer, about −1..1. */
   tilt: { x: number; y: number };
   /** Seconds, for the liquid wobble of the gap's edge. */
@@ -23,8 +25,15 @@ export type MetalRenderer = {
   /** Size the canvas to `w × h` CSS px and re-bake the letter field. */
   resize(w: number, h: number): void;
   draw(f: MetalFrame): void;
+  /** How much metal is at a point (canvas CSS px): the outline field, metal above 0.5. */
+  metalAt(x: number, y: number): number;
   dispose(): void;
 };
+
+/** Most droplets drawn at once (the shader's array size). */
+export const DROP_SLOTS = 16;
+/** A droplet's field reaches this far past its visible radius (its blob is 0.5 at r × this). */
+export const DROP_REACH = 1 / 0.54;
 
 /** Canvas resolution cap (same as every other canvas on the site). */
 const MAX_DPR = 1.5;
@@ -50,6 +59,8 @@ uniform vec2 res;      // backing px
 uniform vec3 hole;     // x, y, r in backing px (y down)
 uniform vec2 tilt;
 uniform float t;
+uniform vec3 drops[16]; // x, y, reach in backing px
+uniform int nDrops;
 
 // the gap: a soft round field, its edge rippling a little like water
 float gap(vec2 px) {
@@ -66,7 +77,15 @@ vec2 Fv(vec2 px) {
   vec2 q = vec2(px.x, res.y - px.y) / res; // texture is stored y-up
   vec4 t = texture(field, q);
   float gp = gap(px);
-  return vec2(t.r - gp, t.g - gp * 0.8);
+  // each droplet is a soft round blob of metal; blobs add up, so they melt together like liquid
+  float dsum = 0.0;
+  for (int i = 0; i < 16; i++) {
+    if (i >= nDrops) break;
+    vec2 d = px - drops[i].xy;
+    float q2 = dot(d, d) / (drops[i].z * drops[i].z);
+    if (q2 < 1.0) { float k = 1.0 - q2; dsum += k * k; }
+  }
+  return vec2(t.r - gp + dsum, t.g - gp * 0.8 + dsum);
 }
 float F(vec2 px) { return Fv(px).x; }
 // height of the metal: a round tube, a quarter circle rising from the edge to the crest
@@ -251,7 +270,10 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   const u = (n: string) => gl.getUniformLocation(prog, n);
-  const uRes = u('res'), uHole = u('hole'), uTilt = u('tilt'), uT = u('t');
+  const uRes = u('res'), uHole = u('hole'), uTilt = u('tilt'), uT = u('t'), uDrops = u('drops'), uN = u('nDrops');
+  const dropBuf = new Float32Array(DROP_SLOTS * 3);
+  // the outline field (y-up rows) for metalAt
+  let edge: Float32Array | null = null, FW = 1, FH = 1;
   gl.uniform1i(u('field'), 0);
 
   let dpr = 1;
@@ -264,15 +286,32 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
       gl.viewport(0, 0, W, Hh);
       const f = bakeField(name, font, W, Hh);
       if (f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, W, Hh, 0, gl.RG, gl.FLOAT, f);
+      edge = f;
+      FW = W;
+      FH = Hh;
       gl.uniform2f(uRes, W, Hh);
     },
-    draw({ hole, tilt, t }) {
+    draw({ hole, drops, tilt, t }) {
       gl.uniform3f(uHole, hole.x * dpr, hole.y * dpr, hole.r * dpr);
+      const n = Math.min(DROP_SLOTS, drops.length);
+      for (let i = 0; i < n; i++) {
+        dropBuf[i * 3] = drops[i].x * dpr;
+        dropBuf[i * 3 + 1] = drops[i].y * dpr;
+        dropBuf[i * 3 + 2] = drops[i].r * DROP_REACH * dpr;
+      }
+      gl.uniform3fv(uDrops, dropBuf);
+      gl.uniform1i(uN, n);
       gl.uniform2f(uTilt, tilt.x, tilt.y);
       gl.uniform1f(uT, t);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    },
+    metalAt(x, y) {
+      if (!edge) return 0;
+      const cx = Math.round(x * dpr), cy = Math.round(y * dpr);
+      if (cx < 0 || cy < 0 || cx >= FW || cy >= FH) return 0;
+      return edge[((FH - 1 - cy) * FW + cx) * 2];
     },
     dispose() {
       gl.deleteTexture(tex);
