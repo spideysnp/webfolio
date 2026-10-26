@@ -3,9 +3,9 @@
  * baked once into a soft field (white text, blurred); the shader thresholds that
  * field into the shape, so subtracting a round field under the pointer parts the
  * metal with rounded, gooey edges that flow back together as the gap shrinks.
- * The same field gives each letter a rounded bevel, and its normals reflect a
- * chrome environment (sky over a sharp horizon over grass, after metallic-render.jpg)
- * with a specular hot spot and a dark rim. Drawing happens only when asked, so an
+ * The same field gives each stroke a round, tube-like profile whose normals act
+ * as a mirror (polished silver chrome, after the owner's chrome-spheres reference):
+ * a pale cloudy sky, a bright horizon, warm grey ground, and sharp white highlights. Drawing happens only when asked, so an
  * idle title costs nothing.
  */
 
@@ -27,9 +27,13 @@ export type MetalRenderer = {
 
 /** Canvas resolution cap (same as every other canvas on the site). */
 const MAX_DPR = 1.5;
-/** Letter size as a fraction of the canvas width, and the field blur (both from the old SVG: 210 / 1000, 7 / 1000). */
+/** Letter size as a fraction of the canvas width (the old SVG's 210 / 1000). */
 export const FONT_FRAC = 0.21;
-const BLUR_FRAC = 0.008;
+/** The outline's blur (how liquid the gap's edges are) and the tube profile's blur, as fractions of the width. */
+const EDGE_BLUR = 0.004;
+const TUBE_BLUR = 0.012;
+/** Extra space between letters, as a fraction of the letter size. */
+const LETTER_GAP = 0.06;
 
 const VERT = `#version 300 es
 in vec2 p;
@@ -55,23 +59,39 @@ float gap(vec2 px) {
   float r = length(d) / (hole.z * wob);
   return 1.25 * (1.0 - smoothstep(0.55, 1.35, r));
 }
-float F(vec2 px) {
+// the field: r = the outline (lightly blurred, so the gap's edges round off like liquid),
+// g = a wide blur that gives each stroke its tube profile. The gap is taken out of both.
+vec2 Fv(vec2 px) {
   vec2 q = vec2(px.x, res.y - px.y) / res; // texture is stored y-up
-  return texture(field, q).r - gap(px);
+  vec4 t = texture(field, q);
+  float gp = gap(px);
+  return vec2(t.r - gp, t.g - gp * 0.8);
 }
-// height of the metal: a rounded tube rising from the edge (0.5) to the crest
-float H(float f) { return smoothstep(0.5, 0.97, f); }
+float F(vec2 px) { return Fv(px).x; }
+// height of the metal: a round tube, a quarter circle rising from the edge to the crest
+float H(vec2 px) {
+  float d = clamp((Fv(px).y - 0.32) / 0.5, 0.0, 1.0);
+  return sqrt(1.0 - (1.0 - d) * (1.0 - d));
+}
 
-vec3 env(float y) {
-  // y: 0 top .. 1 bottom. Sky, a bright haze, a sharp dark horizon, then the green ground.
+// the world the mirror reflects (after the chrome-spheres reference): r.y > 0 looks up.
+// A pale blue-grey sky with soft cloud streaks, a bright haze at the horizon, a sharp darker
+// line, then warm grey ground that lightens toward the viewer.
+vec3 env(vec3 r) {
+  float y = r.y;
   vec3 c;
-  if (y < 0.47)      c = mix(vec3(0.46, 0.60, 0.82), vec3(0.95, 0.97, 1.00), smoothstep(0.0, 0.47, y));
-  else if (y < 0.50) c = mix(vec3(0.97, 0.99, 1.00), vec3(1.0), (y - 0.47) / 0.03);
-  else if (y < 0.53) c = mix(vec3(0.07, 0.13, 0.22), vec3(0.16, 0.26, 0.13), (y - 0.50) / 0.03);
-  else               c = mix(vec3(0.24, 0.34, 0.18), vec3(0.80, 0.88, 0.70), smoothstep(0.53, 1.0, y));
-  // metal, not paint: pull the colours toward silver
-  float l = dot(c, vec3(0.3, 0.55, 0.15));
-  return mix(c, vec3(l), 0.45);
+  if (y > 0.04) {
+    float k = smoothstep(0.04, 0.9, y);
+    c = mix(vec3(0.93, 0.94, 0.97), vec3(0.50, 0.56, 0.70), k);
+    float streak = sin(r.x * 7.0 + y * 23.0) * sin(r.x * 3.0 - y * 9.0);
+    c += vec3(0.07) * streak * (1.0 - k * 0.5);
+  } else if (y > -0.02) {
+    c = mix(vec3(0.20, 0.19, 0.19), vec3(1.0), smoothstep(-0.02, 0.04, y));
+  } else {
+    float k = smoothstep(-0.02, -0.8, y);
+    c = mix(vec3(0.30, 0.28, 0.27), vec3(0.72, 0.69, 0.64), k);
+  }
+  return c;
 }
 
 void main() {
@@ -83,37 +103,40 @@ void main() {
   // a soft shadow under the letters, down and to the right
   float sh = smoothstep(0.08, 0.55, F(px - vec2(0.004, 0.012) * res.x)) * 0.28;
 
-  if (a <= 0.0) { o = vec4(vec3(0.03, 0.12, 0.25) * sh, sh); return; }
+  if (a <= 0.0) { o = vec4(vec3(0.05, 0.08, 0.14) * sh, sh); return; }
 
-  float e = 1.5;
-  float hx = H(F(px + vec2(e, 0.0))) - H(F(px - vec2(e, 0.0)));
-  float hy = H(F(px + vec2(0.0, e))) - H(F(px - vec2(0.0, e)));
-  float s = res.x * 0.02;
-  vec3 n = normalize(vec3(-hx * s, -hy * s, 1.0));
+  // central differences over a few pixels: the field is 8-bit, so a 1 px step would show its banding
+  float e = 3.0;
+  float hx = H(px + vec2(e, 0.0)) - H(px - vec2(e, 0.0));
+  float hy = H(px + vec2(0.0, e)) - H(px - vec2(0.0, e));
+  float s = res.x * 0.012;
+  // normal with y up (the pixel y runs down)
+  vec3 n = normalize(vec3(-hx * s, hy * s, 1.0));
 
-  // chrome: the horizon runs across the letters and bends over every bevel
+  // a mirror: what the viewer sees bounced off the surface. The whole title also leans back a
+  // little, so the horizon crosses the letters (higher up the screen = more sky), and the pointer tilts it.
   vec2 sc = px / res;
-  float y = sc.y * 0.75 + 0.1 + n.y * 0.55 + tilt.y * 0.04;
-  float x = n.x + tilt.x * 0.1;
-  vec3 col = env(clamp(y + x * 0.06, 0.0, 1.0));
+  vec3 view = normalize(vec3((sc.x - 0.5) * 0.5 + tilt.x * 0.15, (0.5 - sc.y) * 0.9 - tilt.y * 0.12, -1.0));
+  vec3 r = reflect(view, n);
+  r.y += 0.06;
+  vec3 col = env(normalize(r));
 
-  // fresnel: steep sides go darker and bluer, like polished metal turning away
-  float side = 1.0 - n.z;
-  col = mix(col, col * vec3(0.38, 0.45, 0.58), smoothstep(0.1, 0.7, side));
+  // polished highlights: a sharp white hot spot and a broad soft sheen from a light up-left
+  vec3 L = normalize(vec3(-0.5 + tilt.x * 0.2, 0.65, 0.6));
+  float sp = max(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0);
+  col += vec3(1.0) * pow(sp, 90.0) * 1.3 + vec3(0.95, 0.97, 1.0) * pow(sp, 10.0) * 0.18;
 
-  // specular hot spots from a light up and to the left, plus a soft sheen
-  vec3 L = normalize(vec3(-0.45 + tilt.x * 0.2, -0.6, 0.65));
-  vec3 R = reflect(-L, n);
-  float sp = pow(max(R.z, 0.0), 48.0);
-  col += vec3(1.0) * sp * 1.1 + vec3(0.9, 0.95, 1.0) * pow(max(R.z, 0.0), 6.0) * 0.12;
+  // chrome is a touch darker than what it reflects, and darkest where the tube turns fully away
+  col *= 0.9;
+  col *= mix(1.0, 0.72, smoothstep(0.55, 0.98, 1.0 - n.z));
 
-  // a crisp dark rim right at the edge
-  float rim = 1.0 - smoothstep(0.5, 0.56, f);
-  col = mix(col, vec3(0.05, 0.12, 0.24), rim * 0.85);
+  // the thinnest grey line right at the edge, so the letters hold against a pale sky
+  float rim = 1.0 - smoothstep(0.5, 0.53, f);
+  col = mix(col, vec3(0.18, 0.2, 0.24), rim * 0.6);
 
   col = clamp(col, 0.0, 1.0);
   // premultiplied: the metal over its own shadow
-  o = vec4(col * a + vec3(0.03, 0.12, 0.25) * sh * (1.0 - a), a + sh * (1.0 - a));
+  o = vec4(col * a + vec3(0.05, 0.08, 0.14) * sh * (1.0 - a), a + sh * (1.0 - a));
 }`;
 
 function shader(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader | null {
@@ -124,27 +147,36 @@ function shader(gl: WebGL2RenderingContext, type: number, src: string): WebGLSha
   return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
 }
 
-/** The letters as a soft field: `name` in white on black, blurred. */
+/** The letters as a field: red = the outline, lightly blurred; green = a wide blur for the tube profile. */
 function bakeField(name: string, font: string, W: number, H: number): HTMLCanvasElement | null {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
   if (!g) return null;
-  const sharp = document.createElement('canvas');
-  sharp.width = W;
-  sharp.height = H;
-  const sg = sharp.getContext('2d');
-  if (!sg) return null;
-  sg.fillStyle = '#fff';
-  sg.textAlign = 'center';
-  sg.textBaseline = 'middle';
-  sg.font = `700 ${Math.round(W * FONT_FRAC)}px ${font}`;
-  sg.fillText(name, W / 2, H / 2);
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
-  g.filter = `blur(${Math.max(1, W * BLUR_FRAC)}px)`;
-  g.drawImage(sharp, 0, 0);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `700 ${Math.round(W * FONT_FRAC)}px ${font}`;
+  g.textAlign = 'left';
+  // letter by letter with a little air between them, so neighbours never melt into one another
+  const gap = W * FONT_FRAC * LETTER_GAP;
+  const widths = [...name].map((ch) => g.measureText(ch).width);
+  let x = (W - widths.reduce((a, b) => a + b, 0) - gap * (widths.length - 1)) / 2;
+  const xs = widths.map((w) => {
+    const at = x;
+    x += w + gap;
+    return at;
+  });
+  const write = (fill: string, blur: number) => {
+    g.filter = `blur(${Math.max(1, W * blur)}px)`;
+    g.fillStyle = fill;
+    [...name].forEach((ch, i) => g.fillText(ch, xs[i], H / 2));
+  };
+  g.globalCompositeOperation = 'lighter';
+  write('#f00', EDGE_BLUR);
+  write('#0f0', TUBE_BLUR);
   return c;
 }
 
@@ -189,7 +221,7 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
       canvas.height = Hh;
       gl.viewport(0, 0, W, Hh);
       const f = bakeField(name, font, W, Hh);
-      if (f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, f);
+      if (f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, f);
       gl.uniform2f(uRes, W, Hh);
     },
     draw({ hole, tilt, t }) {
