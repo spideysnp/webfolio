@@ -2,8 +2,9 @@
  * The liquid-metal title without WebGL (it can be switched off in the browser):
  * the same shading as metalGL's shader, done in JS on a 2D canvas at 1× resolution.
  * The whole title is shaded once after each bake. After that each frame re-shades only
- * the box the gap and the liquid's flow are changing; while it moves that box is shaded at
- * ½ (⅓ or ¼ when it is big) resolution and scaled up smoothly, and once it settles, once more at full
+ * the box the gap and the liquid's flow are changing, at the finest resolution that fits a
+ * per-frame budget (full for a resting cursor's gap; ½–¼ for a big slosh, scaled up smoothly),
+ * and once it settles, once more at full
  * resolution a band of rows per frame, so even a drag across the whole title stays smooth. No pointer tilt here.
  */
 import type { Flow } from './liquidModel';
@@ -219,20 +220,24 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
   };
   const blit = (b: Box) => g.putImageData(img!, 0, 0, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
 
+  /** About this many pixels shaded per frame while the liquid moves (~5 ms). */
+  const PIXELS_PER_FRAME = 30000;
   /** About this many pixels re-shaded sharp per frame once the liquid has settled. */
   const SHARP_PER_FRAME = 24000;
   let sharpJob = 0;
+  /** What a sharp pass still has to cover (rows from `pending.y0` down); kept if a new move interrupts it. */
+  let pending: Box | null = null;
   const sharpen = (b: Box) => {
     const job = ++sharpJob, rows = Math.max(4, Math.floor(SHARP_PER_FRAME / Math.max(1, b.x1 - b.x0)));
-    let y = b.y0;
+    pending = { ...b };
     const band = () => {
-      // a newer move or bake took over
-      if (job !== sharpJob || !img || !field) return;
-      const part = { x0: b.x0, x1: b.x1, y0: y, y1: Math.min(b.y1, y + rows) };
+      // a newer move or bake took over (it keeps `pending` to finish later)
+      if (job !== sharpJob || !img || !field || !pending) return;
+      const part = { x0: pending.x0, x1: pending.x1, y0: pending.y0, y1: Math.min(pending.y1, pending.y0 + rows) };
       shade(part);
       blit(part);
-      y = part.y1;
-      if (y < b.y1) requestAnimationFrame(band);
+      pending = part.y1 < pending.y1 ? { ...pending, y0: part.y1 } : null;
+      if (pending) requestAnimationFrame(band);
     };
     band();
   };
@@ -247,7 +252,7 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
       img = g.createImageData(W, H);
       hr = 0;
       flow = null;
-      last = touched = null;
+      last = touched = pending = null;
       sharpJob++;
       pw = ph = 0;
       if (field) shade({ x0: 0, y0: 0, x1: W, y1: H });
@@ -260,15 +265,21 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
       const now = liveBox();
       if (now) {
         // moving: half resolution over what changed (where it was last frame and where it is now)
-        sharpJob++; // moving again: drop any sharp pass still running
+        sharpJob++; // moving again: pause any sharp pass, and keep what it hadn't reached
         const dirty = union(last, now)!;
         last = now;
-        touched = union(touched, now);
+        touched = union(union(touched, pending), now);
+        pending = null;
         if (dirty.x1 > dirty.x0 && dirty.y1 > dirty.y0) {
           // coarser while a big area is moving: nobody sees fine detail in liquid on the move
+          // the finest resolution that fits the frame's budget: a resting cursor's small gap is
+          // drawn sharp; only a big slosh drops to ½–¼ resolution, and only while it moves
           const area = (dirty.x1 - dirty.x0) * (dirty.y1 - dirty.y0);
-          const step = area > 120000 ? 4 : area > 50000 ? 3 : 2;
-          paintLow(dirty, shade(dirty, step));
+          const step = Math.min(4, Math.ceil(Math.sqrt(area / PIXELS_PER_FRAME)));
+          if (step === 1) {
+            shade(dirty);
+            blit(dirty);
+          } else paintLow(dirty, shade(dirty, step));
         }
       } else if (touched) {
         // settled: everything it touched, once more and sharp, a band of rows a frame so it never stutters

@@ -93,6 +93,7 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
     let hole: Hole = { x: 0, y: 0, r: 0 };
     // where the pointer was last frame (canvas px), for how far it moved
     let prev: { x: number; y: number } | null = null;
+    let wasMoving = false;
     let tx = 0, ty = 0;
     const glide = (v: number, to: number, g: number) => (Math.abs(to - v) < 1e-3 ? to : v + (to - v) * g);
     const active = () => !pageHidden() && layout.inView('hero') && pathRef.current === '/';
@@ -132,7 +133,9 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
           tx = glide(tx, px, g);
           ty = glide(ty, py, g);
         }
-        if (!moving && !dirty) return;
+        // one more frame after the motion stops, so a renderer can finish (the CPU one sharpens)
+        if (!moving && !dirty && !wasMoving) return;
+        wasMoving = moving;
         dirty = false;
         metal.draw({ hole, flow, tilt: { x: tx, y: ty }, t: t / 1000 });
       },
