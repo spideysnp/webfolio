@@ -88,7 +88,8 @@ function paint(): string {
 }
 
 /** A data URL as a blob object URL, so the page holds a short href instead of a long string. */
-function toObjectURL(data: string): string {
+function toObjectURL(data: string | null): string {
+  if (typeof data !== 'string') return ''; // jsdom's toDataURL gives null
   const [head, b64] = data.split(',');
   if (!b64) return '';
   const bin = atob(b64);

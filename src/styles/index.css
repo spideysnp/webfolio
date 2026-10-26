@@ -921,6 +921,25 @@ html.cur-off .cur-tag {
   }
 }
 
+/* Hero section: exactly one window tall (HeroLight's canvas backing height is #hero's height).
+   No `contain`: it would make #hero the containing block of the fixed light canvas and clip it. */
+#hero {
+  height: 100vh;
+  overflow: hidden;
+}
+#heroBg {
+  position: absolute;
+  inset: -6vh 0 0 0;
+  background-position: center 40%;
+  background-size: cover;
+  will-change: transform;
+}
+#bubbleZone {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
 /* Hero bubbles (mockup .rb): a soap bubble in sunlight, painted once; the film image (see film.ts) turns slowly inside it. */
 @layer components {
   .rb {

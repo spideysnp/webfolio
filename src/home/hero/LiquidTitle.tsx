@@ -46,7 +46,7 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
     const svg = svgRef.current, circle = holeRef.current, fill = fillRef.current;
     if (!svg || !circle || !fill) return;
 
-    // the SVG's box in document coordinates, re-read only on resize
+    // the SVG's box in document coordinates, re-read only on resize or a layout change (late fonts)
     let box = { left: 0, top: 0, w: 1 };
     const measure = () => {
       const rc = svg.getBoundingClientRect();
@@ -54,6 +54,7 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
     };
     measure();
     const offResize = layout.onResize(measure);
+    const offChange = layout.onLayoutChange(measure);
 
     let client: { x: number; y: number } | null = null;
     const onMove = (e: PointerEvent) => {
@@ -111,6 +112,7 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
     return () => {
       offFrame();
       offResize();
+      offChange();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onLeave);
       window.removeEventListener('pointercancel', onLeave);
