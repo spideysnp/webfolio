@@ -1045,11 +1045,23 @@ html.cur-off .cur-tag {
     margin: 0;
     line-height: 0;
   }
-  .h-title svg {
+  /* the liquid-metal letters (WebGL, metalGL.ts) */
+  .h-title .lt-metal {
     display: block;
     width: min(92vw, 1100px);
-    height: auto;
-    overflow: visible;
+    aspect-ratio: 1000 / 260;
+  }
+  /* without WebGL2: the name as plain text with a chrome gradient */
+  .h-title .lt-plain {
+    display: block;
+    font-size: min(19vw, 231px);
+    font-weight: 700;
+    line-height: 1.2;
+    background: linear-gradient(180deg, #4d82cf 0%, #e6f1ff 46%, #fff 49%, #1a2a3c 50%, #4f7a2c 56%, #d6ecb8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgba(12, 30, 60, 0.7);
   }
   .h-title p {
     margin: 12px 0 0;

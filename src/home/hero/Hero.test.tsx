@@ -3,7 +3,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { layout } from '../../engine/layout';
 import Home from '../../pages/Home';
 import { setShell } from '../../shell/shellState';
-import { __resetForTests as resetChrome } from './chrome';
 import { __resetForTests as resetFilm } from './film';
 
 let queue: FrameRequestCallback[] = [];
@@ -31,7 +30,6 @@ beforeEach(() => {
   queue = [];
   now = 0;
   resetFilm();
-  resetChrome();
   vi.stubGlobal('innerWidth', 1440);
   vi.stubGlobal('innerHeight', 900);
   scrollTo(0);

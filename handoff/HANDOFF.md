@@ -66,12 +66,16 @@ Read this first in a new chat. It records where the work stands as of **round 44
   similar-sized ones (> 0.6×) have a 6% chance to join as a double bubble. Stationary sun with slowly turning rays.
   Scrolling swells the sun into a light leak (red/cyan ring circling the sun, glow spots orbiting and spreading, screen washing bright),
   peaking ~60% down the hero and clearing into About. Name `CIRILO` with soft cloud glow; hover parts it in a circle (r 30 × window scale).
-  **Real build (Plan 4) replaces the smoke title:** `CIRILO` is centred in the hero as liquid chrome (`LiquidTitle`: one SVG
-  reflecting a baked Bliss-like sky/hill under a faint grid, specular sheen, dark rim); the pointer parts a round gooey gap that
-  flows shut when it leaves, the reflection slides a little with the pointer, and it bobs (`floaty`). Subtitle centred under it.
-  The title fades as it nears the top (`clamp((top − sy − 70) / (vh × 0.22), 0, 1)`). Calm: no gap, slide or bob.
-  Idle (no pointer within the gap radius of the title, gap shut) the SVG is never rewritten, so its filters cost nothing; the
-  reflection and its slow drift only move while the pointer is near. The chrome image is baked after first paint (gradient first).
+  **Real build (Plan 4) replaces the smoke title:** `CIRILO` is centred in the hero as solid liquid metal, drawn on the GPU
+  (`LiquidTitle` + `metalGL.ts`, WebGL2). The letters are baked once into a blurred field; the shader thresholds it into the
+  shape, gives each stroke a rounded bevel, and reflects a chrome environment (pale sky → bright haze → sharp dark horizon →
+  green ground, pulled 45% toward silver) with darker steep sides, a specular hot spot and a dark rim. No grid, not see-through
+  (owner, 2026-10-26: the SVG version looked transparent with a grid, not metallic, and lagged on hover). The pointer subtracts
+  a round field with a slightly rippling edge, so the metal parts with gooey edges and flows back together as the gap shrinks;
+  the reflection tilts a little toward the pointer; the title bobs (`floaty`). It only draws while the gap or tilt is moving
+  (~1 ms per draw on the GPU); idle it never draws. Without WebGL2 the name is plain text with a chrome gradient.
+  Subtitle centred under it. The title fades as it nears the top (`clamp((top − sy − 70) / (vh × 0.22), 0, 1)`).
+  Calm: no gap, tilt or bob. Tuning lives in the shader in `metalGL.ts` (`env()` colours, bevel `s = res.x × 0.02`, fresnel).
 - **About** (pinned, 640vh; canvas `#aboutCv`, `drawAbout`): scroll-scrubbed build-up after justus-john.com's KI section, in Aero
   style: glass prompt types "What can Cirilo build with my data?" (autocomplete ghost + Tab accept) → token chips with ids →
   embedding grid → one column per token → self-attention arcs → feed-forward net (layer 01–12/12) → autoregressive: for each of
