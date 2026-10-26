@@ -11,6 +11,9 @@ import { __resetForTests as resetShell } from '../shell/shellState';
 // jsdom does not implement scrolling; keep calls quiet in tests.
 window.scrollTo = (() => {}) as typeof window.scrollTo;
 
+// jsdom has no canvas (and logs "Not implemented" on getContext); canvas components tolerate null.
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];
+
 // jsdom lacks these; tests that need specific behaviour stub their own with vi.stubGlobal.
 if (typeof window.matchMedia !== 'function') {
   window.matchMedia = ((query: string) => ({

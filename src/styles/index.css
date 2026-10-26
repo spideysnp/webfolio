@@ -1048,3 +1048,14 @@ html.cur-off .cur-tag {
     transform: translateY(-12px) rotate(-0.4deg);
   }
 }
+
+/* aurora ribbons: one strip down the right of every page, under the content */
+#spiral {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 30vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 1;
+}
