@@ -33,9 +33,8 @@ let draws: MetalFrame[] = [];
 let resizes: [number, number][] = [];
 const metal = () => ({
   resize: (w: number, h: number) => void resizes.push([w, h]),
-  draw: (f: MetalFrame) => void draws.push(structuredClone(f)),
-  // metal everywhere, so droplets can bud anywhere around the gap
-  metalAt: () => 1,
+  // record what was drawn (the flow as a flag: the grid is big)
+  draw: (f: MetalFrame) => void draws.push({ ...structuredClone({ ...f, flow: null }), flow: f.flow?.active ? f.flow : null }),
   dispose: vi.fn(),
 });
 const last = () => draws[draws.length - 1];
@@ -174,23 +173,28 @@ it('releases the renderer on unmount', () => {
   expect(r.dispose).toHaveBeenCalled();
 });
 
-it('the metal under the pointer buds off droplets that are drawn, and they are gone after it leaves', () => {
+it('dragging through the title stirs the liquid, which settles and stops drawing after the pointer leaves', () => {
   mount();
-  over();
-  frames(40);
-  expect(last().drops.length).toBeGreaterThan(0);
+  for (let i = 0; i < 20; i++) {
+    fireEvent.pointerMove(window, { clientX: 400 + i * 8, clientY: 230, pointerType: 'mouse' });
+    frame(i * 17);
+  }
+  expect(last().flow).not.toBeNull();
   fireEvent.pointerMove(window, { clientX: 550, clientY: 100 + 260 + 200, pointerType: 'mouse' });
   frames(600, 1000);
-  expect(last().drops).toHaveLength(0);
+  expect(last().flow).toBeNull();
+  expect(last().hole.r).toBe(0);
   const n = draws.length;
   frames(60, 20000);
   expect(draws).toHaveLength(n);
 });
 
-it('calm: no droplets', () => {
+it('calm: the liquid never moves', () => {
   setCalm(true);
   mount();
-  over();
-  frames(40);
-  expect(draws.every((d) => d.drops.length === 0)).toBe(true);
+  for (let i = 0; i < 10; i++) {
+    fireEvent.pointerMove(window, { clientX: 400 + i * 8, clientY: 230, pointerType: 'mouse' });
+    frame(i * 17);
+  }
+  expect(draws.every((d) => d.flow === null)).toBe(true);
 });

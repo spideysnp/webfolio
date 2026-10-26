@@ -1,4 +1,4 @@
-import { HOLE_R, holeActive, MAX_DROPS, newDrops, stepDrops, stepHole, type Hole } from './liquidModel';
+import { flowAt, HOLE_R, holeActive, newFlow, stepFlow, stepHole, type Hole } from './liquidModel';
 
 const F = 16.7;
 
@@ -37,49 +37,51 @@ it('a closed hole opens where the pointer is rather than sliding over', () => {
   expect(h.y).toBe(150);
 });
 
-describe('droplets', () => {
+describe('flow', () => {
   const R = 34, F = 16.7;
-  const open: Hole = { x: 100, y: 100, r: R };
-  const shut: Hole = { x: 100, y: 100, r: 0 };
-  const everywhere = () => 1;
-  let seed = 1;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  beforeEach(() => {
-    seed = 1;
+  const at = (f: ReturnType<typeof newFlow>, x: number, y: number) => flowAt(f, x, y);
+
+  it('dragging the pointer pushes the metal along the way it moves', () => {
+    const f = newFlow(1000, 260);
+    for (let i = 0; i < 10; i++) stepFlow(f, { x: 400 + i * 6, y: 130 }, { x: 6, y: 0 }, R, F, false);
+    expect(f.active).toBe(true);
+    expect(at(f, 440, 130).x).toBeGreaterThan(5);
+    // far from the pointer nothing moved
+    expect(at(f, 900, 30)).toEqual({ x: 0, y: 0 });
   });
 
-  it('bud off the gap only where there is metal', () => {
-    const bare = newDrops();
-    stepDrops(bare, { x: 100, y: 100 }, open, R, F, () => 0, rand);
-    expect(bare.drops).toHaveLength(0);
-    const st = newDrops();
-    stepDrops(st, { x: 100, y: 100 }, open, R, F, everywhere, rand);
-    expect(st.drops.length).toBeGreaterThan(0);
-    for (const d of st.drops) expect(Math.hypot(d.x - 100, d.y - 100)).toBeLessThan(R * 1.2);
+  it('a still pointer pushes the metal out from under it', () => {
+    const f = newFlow(1000, 260);
+    for (let i = 0; i < 10; i++) stepFlow(f, { x: 500, y: 130 }, { x: 0, y: 0 }, R, F, false);
+    expect(at(f, 530, 130).x).toBeGreaterThan(0);
+    expect(at(f, 470, 130).x).toBeLessThan(0);
   });
 
-  it('spread out away from the pointer while it stays', () => {
-    const st = newDrops();
-    stepDrops(st, { x: 100, y: 100 }, open, R, F, everywhere, rand);
-    const before = st.drops.map((d) => Math.hypot(d.x - 100, d.y - 100));
-    for (let i = 0; i < 40; i++) stepDrops(st, { x: 100, y: 100 }, open, R, F, everywhere, rand);
-    st.drops.forEach((d, i) => expect(Math.hypot(d.x - 100, d.y - 100)).toBeGreaterThan(before[i] + R * 0.5));
+  it('when the pointer leaves it sloshes back past rest, then settles exactly at rest', () => {
+    const f = newFlow(1000, 260);
+    for (let i = 0; i < 10; i++) stepFlow(f, { x: 400 + i * 6, y: 130 }, { x: 6, y: 0 }, R, F, false);
+    let min = Infinity;
+    for (let i = 0; i < 40; i++) {
+      stepFlow(f, null, { x: 0, y: 0 }, R, F, false);
+      min = Math.min(min, at(f, 440, 130).x);
+    }
+    expect(min).toBeLessThan(0); // the wobble: it swings back past where it started
+    for (let i = 0; i < 400; i++) stepFlow(f, null, { x: 0, y: 0 }, R, F, false);
+    expect(f.active).toBe(false);
+    expect(f.s.every((v) => v === 0)).toBe(true);
   });
 
-  it('never more than MAX_DROPS, however far the pointer travels', () => {
-    const st = newDrops();
-    for (let i = 0; i < 400; i++) stepDrops(st, { x: 100 + i * 5, y: 100 }, { x: 100 + i * 5, y: 100, r: R }, R, F, everywhere, rand);
-    expect(st.drops.length).toBeLessThanOrEqual(MAX_DROPS);
+  it('never pushes the metal further than 1.6 R', () => {
+    const f = newFlow(1000, 260);
+    for (let i = 0; i < 200; i++) stepFlow(f, { x: 500, y: 130 }, { x: 40, y: 0 }, R, F, false);
+    for (let i = 0; i < f.s.length; i += 4) expect(Math.hypot(f.s[i], f.s[i + 1])).toBeLessThanOrEqual(R * 1.6 + 1e-3);
   });
 
-  it('flow back and are gone once the pointer leaves and the gap shuts', () => {
-    const st = newDrops();
-    for (let i = 0; i < 30; i++) stepDrops(st, { x: 100 + i * 4, y: 100 }, { x: 100 + i * 4, y: 100, r: R }, R, F, everywhere, rand);
-    expect(st.drops.length).toBeGreaterThan(4);
-    for (let i = 0; i < 30; i++) stepDrops(st, null, open, R, F, everywhere, rand);
-    // on their way home, closer than they were pushed
-    for (const d of st.drops) expect(Math.hypot(d.x - d.hx, d.y - d.hy)).toBeLessThan(R * 2);
-    for (let i = 0; i < 240; i++) stepDrops(st, null, shut, R, F, everywhere, rand);
-    expect(st.drops).toHaveLength(0);
+  it('calm: at rest at once', () => {
+    const f = newFlow(1000, 260);
+    stepFlow(f, { x: 500, y: 130 }, { x: 10, y: 0 }, R, F, false);
+    stepFlow(f, null, { x: 0, y: 0 }, R, F, true);
+    expect(f.active).toBe(false);
+    expect(f.s.every((v) => v === 0)).toBe(true);
   });
 });

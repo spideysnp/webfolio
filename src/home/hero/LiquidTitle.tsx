@@ -1,8 +1,8 @@
 /**
  * The hero title as solid liquid metal (drawn by metalGL on the GPU). The pointer
- * parts a round gap in the metal, and the metal it pushes aside buds off as droplets
- * that spread out away from it; when it leaves they flow back, the gap shuts and the
- * letters reconnect, like gallium. The reflection tilts a little
+ * parts a round gap in the metal and stirs the liquid: dragging through the letters
+ * pushes and smears them along like water, thin parts pinch off into drops, and when
+ * it leaves the metal sloshes back and settles into the letters, like gallium. The reflection tilts a little
  * with the pointer. One frame task draws only while the gap or the tilt is moving,
  * so an idle title costs nothing. Calm: no gap, no tilt, no bob.
  * Without WebGL2 metalCPU draws the same look on a 2D canvas; with no canvas at all
@@ -15,7 +15,7 @@ import { addFrameTask } from '../../engine/loop';
 import { layout } from '../../engine/layout';
 import { clamp, vscale } from '../../engine/math';
 import { pageHidden } from '../../shell/shellState';
-import { HOLE_R, holeActive, newDrops, stepDrops, stepHole, type Hole } from './liquidModel';
+import { HOLE_R, holeActive, newFlow, stepFlow, stepHole, type Flow, type Hole } from './liquidModel';
 import { createMetalCPU } from './metalCPU';
 import { createMetal, type MetalRenderer } from './metalGL';
 
@@ -55,9 +55,12 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
       box = { left: rc.left, top: rc.top + window.scrollY, w: rc.width || 1, h: rc.height || 1 };
     };
     let dirty = true;
+    // the liquid's flow under the letters, a grid over the canvas
+    let flow: Flow = newFlow(1, 1);
     const rebuild = () => {
       measure();
       metal.resize(box.w, box.h);
+      flow = newFlow(box.w, box.h);
       dirty = true;
     };
     // the letters are baked from the web font, which canvas text doesn't wait for. The bake costs
@@ -88,7 +91,8 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
     window.addEventListener('pointercancel', onLeave, { passive: true });
 
     let hole: Hole = { x: 0, y: 0, r: 0 };
-    const drops = newDrops();
+    // where the pointer was last frame (canvas px), for how far it moved
+    let prev: { x: number; y: number } | null = null;
     let tx = 0, ty = 0;
     const glide = (v: number, to: number, g: number) => (Math.abs(to - v) < 1e-3 ? to : v + (to - v) * g);
     const active = () => !pageHidden() && layout.inView('hero') && pathRef.current === '/';
@@ -112,22 +116,25 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
             py = clamp((y / box.h) * 2 - 1, -1, 1);
           }
         }
-        const moving = !calm && (target !== null || holeActive(hole) || drops.drops.length > 0 || tx !== 0 || ty !== 0);
+        const moving = !calm && (target !== null || holeActive(hole) || flow.active || tx !== 0 || ty !== 0);
         if (calm) {
-          if (hole.r || tx || ty || drops.drops.length) dirty = true;
+          if (hole.r || tx || ty || flow.active) dirty = true;
           hole = { ...hole, r: 0 };
-          drops.drops = [];
+          stepFlow(flow, null, { x: 0, y: 0 }, R, dt, true);
+          prev = null;
           tx = ty = 0;
         } else if (moving) {
           hole = stepHole(hole, target, R, dt);
-          stepDrops(drops, target, hole, R, dt, metal.metalAt);
+          const move = target && prev ? { x: target.x - prev.x, y: target.y - prev.y } : { x: 0, y: 0 };
+          prev = target;
+          stepFlow(flow, target, move, R, dt, false);
           const g = 1 - (1 - GLIDE) ** (dt / 16.7);
           tx = glide(tx, px, g);
           ty = glide(ty, py, g);
         }
         if (!moving && !dirty) return;
         dirty = false;
-        metal.draw({ hole, drops: drops.drops, tilt: { x: tx, y: ty }, t: t / 1000 });
+        metal.draw({ hole, flow, tilt: { x: tx, y: ty }, t: t / 1000 });
       },
     });
 

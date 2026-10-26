@@ -10,11 +10,13 @@
  * off, metalCPU draws the same look on a 2D canvas (see createTitleRenderer).
  */
 
+import type { Flow } from './liquidModel';
+
 export type MetalFrame = {
   /** Gap centre and radius in canvas CSS px (r 0 = closed). */
   hole: { x: number; y: number; r: number };
-  /** The droplets the gap pushed aside (centre and visible radius, canvas CSS px). */
-  drops: readonly { x: number; y: number; r: number }[];
+  /** The liquid's flow under the letters (displacements in canvas CSS px), or null at rest. */
+  flow: Flow | null;
   /** Reflection tilt from the pointer, about −1..1. */
   tilt: { x: number; y: number };
   /** Seconds, for the liquid wobble of the gap's edge. */
@@ -25,15 +27,10 @@ export type MetalRenderer = {
   /** Size the canvas to `w × h` CSS px and re-bake the letter field. */
   resize(w: number, h: number): void;
   draw(f: MetalFrame): void;
-  /** How much metal is at a point (canvas CSS px): the outline field, metal above 0.5. */
-  metalAt(x: number, y: number): number;
   dispose(): void;
 };
 
-/** Most droplets drawn at once (the shader's array size). */
-export const DROP_SLOTS = 16;
-/** A droplet's field reaches this far past its visible radius (its blob is 0.5 at r × this). */
-export const DROP_REACH = 1 / 0.54;
+
 
 /** Canvas resolution cap (same as every other canvas on the site). */
 const MAX_DPR = 1.5;
@@ -59,8 +56,8 @@ uniform vec2 res;      // backing px
 uniform vec3 hole;     // x, y, r in backing px (y down)
 uniform vec2 tilt;
 uniform float t;
-uniform vec3 drops[16]; // x, y, reach in backing px
-uniform int nDrops;
+uniform sampler2D flow;  // the liquid's displacement per grid point, in backing px
+uniform vec3 flowGrid;   // cols, rows, cell size in backing px
 
 // the gap: a soft round field, its edge rippling a little like water
 float gap(vec2 px) {
@@ -74,39 +71,19 @@ float gap(vec2 px) {
 // the field: r = the outline (lightly blurred, so the gap's edges round off like liquid),
 // g = a wide blur that gives each stroke its tube profile. The gap is taken out of both.
 vec2 Fv(vec2 px) {
-  vec2 q = vec2(px.x, res.y - px.y) / res; // texture is stored y-up
+  // the metal here has flowed in from upstream: read the letters where it came from
+  vec2 fq = (px / flowGrid.z + 0.5) / flowGrid.xy;
+  vec2 from = px - texture(flow, fq).xy;
+  vec2 q = vec2(from.x, res.y - from.y) / res; // the field is stored y-up
   vec4 t = texture(field, q);
   float gp = gap(px);
-  // each droplet's outline is a soft round blob; blobs add up, so they melt together like liquid
-  float dsum = 0.0;
-  for (int i = 0; i < 16; i++) {
-    if (i >= nDrops) break;
-    vec2 d = px - drops[i].xy;
-    float q2 = dot(d, d) / (drops[i].z * drops[i].z);
-    if (q2 < 1.0) { float k = 1.0 - q2; dsum += k * k; }
-  }
-  return vec2(t.r - gp + dsum, t.g - gp * 0.8);
+  return vec2(t.r - gp, t.g - gp * 0.8);
 }
 float F(vec2 px) { return Fv(px).x; }
-// a smooth max, so a droplet meeting the letter (or another droplet) flows into it
-float smax(float a, float b, float k) {
-  float h = max(k - abs(a - b), 0.0) / k;
-  return max(a, b) + h * h * k * 0.25;
-}
-// height of the metal: each stroke a round tube (a quarter circle from edge to crest) and each
-// droplet a true ball (a hemisphere, in the same units the normals are taken in), blended smoothly
+// height of the metal: a round tube, a quarter circle rising from the edge to the crest
 float H(vec2 px) {
   float d = clamp((Fv(px).y - 0.25) / 0.55, 0.0, 1.0);
-  float h = sqrt(1.0 - (1.0 - d) * (1.0 - d));
-  float unit = 2.0 * 3.0 * res.x * 0.02; // 2e × s: a height step this big tilts the normal 45°
-  for (int i = 0; i < 16; i++) {
-    if (i >= nDrops) break;
-    float rv = drops[i].z * 0.54; // the visible radius (the blob crosses 0.5 there)
-    vec2 dd = px - drops[i].xy;
-    float b = rv * rv - dot(dd, dd);
-    if (b > 0.0) h = smax(h, 1.3 * sqrt(b) / unit, 0.06);
-  }
-  return h;
+  return sqrt(1.0 - (1.0 - d) * (1.0 - d));
 }
 
 // the world the mirror reflects (after the chrome-spheres reference): r.y > 0 looks up.
@@ -285,10 +262,18 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   const u = (n: string) => gl.getUniformLocation(prog, n);
-  const uRes = u('res'), uHole = u('hole'), uTilt = u('tilt'), uT = u('t'), uDrops = u('drops'), uN = u('nDrops');
-  const dropBuf = new Float32Array(DROP_SLOTS * 3);
-  // the outline field (y-up rows) for metalAt
-  let edge: Float32Array | null = null, FW = 1, FH = 1;
+  const uRes = u('res'), uHole = u('hole'), uTilt = u('tilt'), uT = u('t'), uGrid = u('flowGrid');
+  gl.uniform1i(u('flow'), 1);
+  // the flow texture: a 1 × 1 zero until the liquid moves
+  const flowTex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, flowTex);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+    gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array(2));
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform3f(uGrid, 1, 1, 1e6);
+  let flowBuf = new Float32Array(0), flowAtRest = true;
   gl.uniform1i(u('field'), 0);
 
   let dpr = 1;
@@ -301,35 +286,36 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
       gl.viewport(0, 0, W, Hh);
       const f = bakeField(name, font, W, Hh);
       if (f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, W, Hh, 0, gl.RG, gl.FLOAT, f);
-      edge = f;
-      FW = W;
-      FH = Hh;
       gl.uniform2f(uRes, W, Hh);
     },
-    draw({ hole, drops, tilt, t }) {
+    draw({ hole, flow, tilt, t }) {
       gl.uniform3f(uHole, hole.x * dpr, hole.y * dpr, hole.r * dpr);
-      const n = Math.min(DROP_SLOTS, drops.length);
-      for (let i = 0; i < n; i++) {
-        dropBuf[i * 3] = drops[i].x * dpr;
-        dropBuf[i * 3 + 1] = drops[i].y * dpr;
-        dropBuf[i * 3 + 2] = drops[i].r * DROP_REACH * dpr;
+      gl.activeTexture(gl.TEXTURE1);
+      if (flow?.active) {
+        const n = flow.cols * flow.rows;
+        if (flowBuf.length !== n * 2) flowBuf = new Float32Array(n * 2);
+        for (let i = 0; i < n; i++) {
+          flowBuf[i * 2] = flow.s[i * 4] * dpr;
+          flowBuf[i * 2 + 1] = flow.s[i * 4 + 1] * dpr;
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, flow.cols, flow.rows, 0, gl.RG, gl.FLOAT, flowBuf);
+        gl.uniform3f(uGrid, flow.cols, flow.rows, flow.cell * dpr);
+        flowAtRest = false;
+      } else if (!flowAtRest) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array(2));
+        gl.uniform3f(uGrid, 1, 1, 1e6);
+        flowAtRest = true;
       }
-      gl.uniform3fv(uDrops, dropBuf);
-      gl.uniform1i(uN, n);
+      gl.activeTexture(gl.TEXTURE0);
       gl.uniform2f(uTilt, tilt.x, tilt.y);
       gl.uniform1f(uT, t);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
-    metalAt(x, y) {
-      if (!edge) return 0;
-      const cx = Math.round(x * dpr), cy = Math.round(y * dpr);
-      if (cx < 0 || cy < 0 || cx >= FW || cy >= FH) return 0;
-      return edge[((FH - 1 - cy) * FW + cx) * 2];
-    },
     dispose() {
       gl.deleteTexture(tex);
+      gl.deleteTexture(flowTex);
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);

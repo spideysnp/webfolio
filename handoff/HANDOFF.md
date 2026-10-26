@@ -74,16 +74,18 @@ Read this first in a new chat. It records where the work stands as of **round 44
   lavender-grey sky with white cloud streaks, a bright haze on a thin dark horizon line, sandy ground with dark rocks; layered
   white highlights (pow 140 / 24 / 6), a contrast curve, sides a little darker as they turn away, thin dark edge line. No grid, not see-through (the earlier SVG version read as glass with a grid
   and lagged on hover). The pointer subtracts
-  a round field with a slightly rippling edge, and the metal it pushes aside buds off as chrome droplets (metaball blobs
-  added to the same field, so they melt into each other and the letters): a ring of 4 every 0.45 R of travel over metal,
-  radius 0.22–0.4 R, pushed out to ~2.8 R from the pointer and kept a little apart; up to 16. Each droplet is shaded as a
-  true ball (a hemisphere in the height used for normals, smooth-maxed into the letters), so it reads as a chrome bead.
-  When the pointer leaves they fly home fast (spring 0.14, damping 0.74) shrinking 10% a frame, the gap shuts at 0.22 a
-  frame, and when it is shut any droplet left is removed, so the letters are exactly as before (`stepDrops`). CIRILO itself is centred in the hero (the
+  a round field with a slightly rippling edge, and the cursor stirs the liquid: a flow grid (~96 cells across) under
+  the letters is pushed along the way the pointer moves (drag 0.32) and a little out from under it (0.045 R), within 2.2 R;
+  cells pull on their neighbours (0.18) and spring back to rest under-damped (spring 0.07, damping 0.86), never further
+  than 1.6 R. The letters are read through that displacement, so dragging smears and stretches them like water, thin
+  parts neck and pinch off by themselves, and on release it sloshes back with a wobble and settles exactly
+  (`stepFlow` in `liquidModel.ts`; the gap shuts at 0.22 a frame). Owner, 2026-10-26: circles combining looked wrong,
+  wanted how water moves. CIRILO itself is centred in the hero (the
   subtitle hangs below it); the view tilts a little toward the pointer; the
   title bobs (`floaty`). It only draws while the gap or tilt moves (~1 ms per draw); idle it never draws. Where WebGL is
   switched off (the owner's Firefox has `webgl.disabled`), `metalCPU.ts` draws the same look on a 2D canvas at 1×: one
-  full shade after each bake (~45 ms), then only the box around the gap per frame (~3.5 ms); no tilt. With no canvas at all
+  full shade after each bake (~45 ms), then only the box the gap and the flow change (2 × 2 to 4 × 4 blocks while moving,
+  ~5 ms median), then a sharp pass a band of rows per frame once it settles; no tilt. With no canvas at all
   the name is plain text with a chrome gradient. Subtitle centred under it. The title fades as it nears the top
   (`clamp((top − sy − 70) / (vh × 0.22), 0, 1)`). Calm: no gap, tilt or bob. Tuning: `env()` in `metalGL.ts`.
 - **About** (pinned, 640vh; canvas `#aboutCv`, `drawAbout`): scroll-scrubbed build-up after justus-john.com's KI section, in Aero
