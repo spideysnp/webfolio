@@ -5,13 +5,18 @@
  * metal with rounded, gooey edges that flow back together as the gap shrinks.
  * The same field gives each stroke a round, tube-like profile whose normals act
  * as a mirror (polished silver chrome, after the owner's chrome-spheres reference):
- * a pale cloudy sky, a bright horizon, warm grey ground, and sharp white highlights. Drawing happens only when asked, so an
- * idle title costs nothing.
+ * a pale cloudy sky, a bright horizon, warm grey ground, and sharp white highlights.
+ * Drawing happens only when asked, so an idle title costs nothing. Where WebGL2 is
+ * off, metalCPU draws the same look on a 2D canvas (see createTitleRenderer).
  */
+
+import type { Flow } from './liquidModel';
 
 export type MetalFrame = {
   /** Gap centre and radius in canvas CSS px (r 0 = closed). */
   hole: { x: number; y: number; r: number };
+  /** The liquid's flow under the letters (displacements in canvas CSS px), or null at rest. */
+  flow: Flow | null;
   /** Reflection tilt from the pointer, about −1..1. */
   tilt: { x: number; y: number };
   /** Seconds, for the liquid wobble of the gap's edge. */
@@ -24,6 +29,8 @@ export type MetalRenderer = {
   draw(f: MetalFrame): void;
   dispose(): void;
 };
+
+
 
 /** Canvas resolution cap (same as every other canvas on the site). */
 const MAX_DPR = 1.5;
@@ -49,6 +56,8 @@ uniform vec2 res;      // backing px
 uniform vec3 hole;     // x, y, r in backing px (y down)
 uniform vec2 tilt;
 uniform float t;
+uniform sampler2D flow;  // the liquid's displacement per grid point, in backing px
+uniform vec3 flowGrid;   // cols, rows, cell size in backing px
 
 // the gap: a soft round field, its edge rippling a little like water
 float gap(vec2 px) {
@@ -62,7 +71,10 @@ float gap(vec2 px) {
 // the field: r = the outline (lightly blurred, so the gap's edges round off like liquid),
 // g = a wide blur that gives each stroke its tube profile. The gap is taken out of both.
 vec2 Fv(vec2 px) {
-  vec2 q = vec2(px.x, res.y - px.y) / res; // texture is stored y-up
+  // the metal here has flowed in from upstream: read the letters where it came from
+  vec2 fq = (px / flowGrid.z + 0.5) / flowGrid.xy;
+  vec2 from = px - texture(flow, fq).xy;
+  vec2 q = vec2(from.x, res.y - from.y) / res; // the field is stored y-up
   vec4 t = texture(field, q);
   float gp = gap(px);
   return vec2(t.r - gp, t.g - gp * 0.8);
@@ -110,7 +122,7 @@ void main() {
 
   if (a <= 0.0) { o = vec4(vec3(0.05, 0.08, 0.14) * sh, sh); return; }
 
-  // central differences over a few pixels: the field is 8-bit, so a 1 px step would show its banding
+  // central differences over a few pixels: smoother normals than a 1 px step
   float e = 3.0;
   float hx = H(px + vec2(e, 0.0)) - H(px - vec2(e, 0.0));
   float hy = H(px + vec2(0.0, e)) - H(px - vec2(0.0, e));
@@ -184,11 +196,11 @@ export function blurField(src: Float32Array, W: number, H: number, sigma: number
 }
 
 /**
- * The letters as a float field (y-up rows, two channels per texel): r = the outline, lightly
+ * The letters as a float field (y-up rows unless `yUp` is false, two channels per texel): r = the outline, lightly
  * blurred; g = a wide blur for the tube profile. Floats, not 8-bit: the wide blur changes
  * so little per pixel that 8-bit steps showed as ripples in the reflections.
  */
-function bakeField(name: string, font: string, W: number, H: number): Float32Array | null {
+export function bakeField(name: string, font: string, W: number, H: number, yUp = true): Float32Array | null {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -213,7 +225,7 @@ function bakeField(name: string, font: string, W: number, H: number): Float32Arr
   const tube = blurField(mask, W, H, Math.max(1, W * TUBE_BLUR));
   const out = new Float32Array(W * H * 2);
   for (let y = 0; y < H; y++) {
-    const from = y * W, to = (H - 1 - y) * W;
+    const from = y * W, to = (yUp ? H - 1 - y : y) * W;
     for (let i = 0; i < W; i++) {
       out[(to + i) * 2] = edge[from + i];
       out[(to + i) * 2 + 1] = tube[from + i];
@@ -250,7 +262,18 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   const u = (n: string) => gl.getUniformLocation(prog, n);
-  const uRes = u('res'), uHole = u('hole'), uTilt = u('tilt'), uT = u('t');
+  const uRes = u('res'), uHole = u('hole'), uTilt = u('tilt'), uT = u('t'), uGrid = u('flowGrid');
+  gl.uniform1i(u('flow'), 1);
+  // the flow texture: a 1 × 1 zero until the liquid moves
+  const flowTex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, flowTex);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+    gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array(2));
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform3f(uGrid, 1, 1, 1e6);
+  let flowBuf = new Float32Array(0), flowAtRest = true;
   gl.uniform1i(u('field'), 0);
 
   let dpr = 1;
@@ -265,8 +288,25 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
       if (f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, W, Hh, 0, gl.RG, gl.FLOAT, f);
       gl.uniform2f(uRes, W, Hh);
     },
-    draw({ hole, tilt, t }) {
+    draw({ hole, flow, tilt, t }) {
       gl.uniform3f(uHole, hole.x * dpr, hole.y * dpr, hole.r * dpr);
+      gl.activeTexture(gl.TEXTURE1);
+      if (flow?.active) {
+        const n = flow.cols * flow.rows;
+        if (flowBuf.length !== n * 2) flowBuf = new Float32Array(n * 2);
+        for (let i = 0; i < n; i++) {
+          flowBuf[i * 2] = flow.s[i * 4] * dpr;
+          flowBuf[i * 2 + 1] = flow.s[i * 4 + 1] * dpr;
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, flow.cols, flow.rows, 0, gl.RG, gl.FLOAT, flowBuf);
+        gl.uniform3f(uGrid, flow.cols, flow.rows, flow.cell * dpr);
+        flowAtRest = false;
+      } else if (!flowAtRest) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array(2));
+        gl.uniform3f(uGrid, 1, 1, 1e6);
+        flowAtRest = true;
+      }
+      gl.activeTexture(gl.TEXTURE0);
       gl.uniform2f(uTilt, tilt.x, tilt.y);
       gl.uniform1f(uT, t);
       gl.clearColor(0, 0, 0, 0);
@@ -275,6 +315,7 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
     },
     dispose() {
       gl.deleteTexture(tex);
+      gl.deleteTexture(flowTex);
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);

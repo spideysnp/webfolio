@@ -1032,7 +1032,9 @@ html.cur-off .cur-tag {
     text-align: center;
     color: #fff;
   }
+  /* CIRILO itself sits at the exact middle of the hero; the subtitle hangs below it */
   .h-title .h-float {
+    position: relative;
     animation: floaty 7s ease-in-out infinite;
   }
   html.calm .h-title .h-float {
@@ -1064,6 +1066,11 @@ html.cur-off .cur-tag {
     -webkit-text-stroke: 1.5px rgba(12, 30, 60, 0.7);
   }
   .h-title p {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    width: min(100vw, 1400px);
+    transform: translateX(-50%);
     margin: 12px 0 0;
     padding: 0 16px;
     font-family: var(--font-body);
