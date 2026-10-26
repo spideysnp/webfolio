@@ -168,7 +168,10 @@ export default function HeroBubbles() {
       H = hero.clientHeight;
       k = bubScale(layout.vw, layout.vh);
       rescale(bubs, k, W, H);
-      for (const s of bubs) size(s);
+      for (const s of bubs) {
+        size(s);
+        place(s, 0); // calm bubbles get no frames: they follow the new size here
+      }
     });
 
     const active = () => !pageHidden() && layout.inView('hero');

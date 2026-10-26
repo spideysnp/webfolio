@@ -102,6 +102,26 @@ it('calm: bubbles are placed once and do not move between frames', () => {
   expect(transforms()).toEqual(first);
 });
 
+it('calm: a resize re-places the bubbles inside the new size', () => {
+  setCalm(true);
+  vi.stubGlobal('innerWidth', 1440);
+  vi.stubGlobal('innerHeight', 900);
+  render(<HeroBubbles />);
+  const first = transforms();
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
+  vi.stubGlobal('innerWidth', 360);
+  vi.stubGlobal('innerHeight', 700);
+  act(() => void window.dispatchEvent(new Event('resize')));
+  frame(17); // the layout store's live resize frame
+  expect(width).toHaveBeenCalled();
+  expect(transforms()).not.toEqual(first);
+  for (const b of bubbles()) {
+    const x = Number(/translate\((-?[\d.]+)px/.exec(b.style.transform)![1]);
+    expect(x).toBeGreaterThanOrEqual(-0.01);
+    expect(x + parseFloat(b.style.width)).toBeLessThanOrEqual(320.01);
+  }
+});
+
 it('moves between frames when not calm', () => {
   render(<HeroBubbles />);
   const first = transforms();
