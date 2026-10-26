@@ -56,12 +56,16 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
       metal.resize(box.w, box.h);
       dirty = true;
     };
-    rebuild();
-    // the letters are baked from the web font, which canvas text doesn't wait for: load it, then bake again
+    // the letters are baked from the web font, which canvas text doesn't wait for. The bake costs
+    // ~20 ms, so do it once: now if the font is ready, else now (fallback face) and again once it loads.
     let gone = false;
-    void document.fonts?.load(`700 40px ${font}`).then(() => {
-      if (!gone) rebuild();
-    }, () => {});
+    const face = `700 40px ${font}`;
+    rebuild();
+    if (document.fonts && !document.fonts.check(face)) {
+      void document.fonts.load(face).then(() => {
+        if (!gone) rebuild();
+      }, () => {});
+    }
     const offResize = layout.onResize((live) => {
       if (!live) rebuild();
       else measure();

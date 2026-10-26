@@ -68,8 +68,9 @@ Read this first in a new chat. It records where the work stands as of **round 44
   peaking ~60% down the hero and clearing into About. Name `CIRILO` with soft cloud glow; hover parts it in a circle (r 30 × window scale).
   **Real build (Plan 4) replaces the smoke title:** `CIRILO` is centred in the hero as polished silver chrome, drawn on the GPU
   (`LiquidTitle` + `metalGL.ts`, WebGL2), after the owner's chrome-spheres reference (2026-10-26). The letters are baked once,
-  letter by letter with 0.06 × letter-size spacing, into a field: red = outline (blur 0.004 × width), green = tube profile
-  (blur 0.012 × width). Each stroke is a round tube (normal strength 0.02 × width) whose normals mirror a small world: a
+  letter by letter with 0.1 × letter-size spacing, into a float field (RG16F; 8-bit showed as ripples): r = outline (Gaussian
+  σ 0.011 × width, so the letters are puffy and round, not boxy), g = tube profile (σ 0.02 × width, so there are no flat tops).
+  The bake (~20 ms, `blurField`) runs once at load (twice only if the font wasn't ready) and after a resize settles. Each stroke is a round tube (normal strength 0.02 × width) whose normals mirror a small world: a
   lavender-grey sky with white cloud streaks, a bright haze on a thin dark horizon line, sandy ground with dark rocks; layered
   white highlights (pow 140 / 24 / 6), a contrast curve, sides a little darker as they turn away, thin dark edge line. No grid, not see-through (the earlier SVG version read as glass with a grid
   and lagged on hover). The pointer subtracts a round field with a slightly rippling edge from both channels, so the metal

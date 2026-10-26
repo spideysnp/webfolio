@@ -30,10 +30,10 @@ const MAX_DPR = 1.5;
 /** Letter size as a fraction of the canvas width (the old SVG's 210 / 1000). */
 export const FONT_FRAC = 0.21;
 /** The outline's blur (how liquid the gap's edges are) and the tube profile's blur, as fractions of the width. */
-const EDGE_BLUR = 0.004;
-const TUBE_BLUR = 0.012;
+const EDGE_BLUR = 0.011;
+const TUBE_BLUR = 0.02;
 /** Extra space between letters, as a fraction of the letter size. */
-const LETTER_GAP = 0.06;
+const LETTER_GAP = 0.1;
 
 const VERT = `#version 300 es
 in vec2 p;
@@ -70,7 +70,7 @@ vec2 Fv(vec2 px) {
 float F(vec2 px) { return Fv(px).x; }
 // height of the metal: a round tube, a quarter circle rising from the edge to the crest
 float H(vec2 px) {
-  float d = clamp((Fv(px).y - 0.32) / 0.5, 0.0, 1.0);
+  float d = clamp((Fv(px).y - 0.25) / 0.55, 0.0, 1.0);
   return sqrt(1.0 - (1.0 - d) * (1.0 - d));
 }
 
@@ -93,8 +93,8 @@ vec3 env(vec3 r) {
     // sandy ground, pale far off and darker near, with dark rocks
     float k = smoothstep(-0.015, -0.7, y);
     c = mix(vec3(0.78, 0.72, 0.63), vec3(0.32, 0.28, 0.25), k);
-    float rk = sin(r.x * 9.0 + 1.3) * sin(y * 14.0 - 0.7) * 0.5 + 0.5;
-    c = mix(c, vec3(0.10, 0.09, 0.09), smoothstep(0.55, 0.8, rk) * smoothstep(0.08, 0.4, -y) * 0.85);
+    float rk = sin(r.x * 4.0 + 1.3) * sin(y * 6.0 - 0.7) * 0.5 + 0.5;
+    c = mix(c, vec3(0.16, 0.14, 0.13), smoothstep(0.6, 0.9, rk) * smoothstep(0.15, 0.5, -y) * 0.6);
   }
   return c;
 }
@@ -154,37 +154,72 @@ function shader(gl: WebGL2RenderingContext, type: number, src: string): WebGLSha
   return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
 }
 
-/** The letters as a field: red = the outline, lightly blurred; green = a wide blur for the tube profile. */
-function bakeField(name: string, font: string, W: number, H: number): HTMLCanvasElement | null {
+/** One box-blur pass of radius `r` along rows (step 1) or columns (step W), in place via `tmp`. */
+function boxPass(src: Float32Array, tmp: Float32Array, W: number, H: number, r: number, horizontal: boolean): void {
+  const n = horizontal ? W : H, lines = horizontal ? H : W, step = horizontal ? 1 : W;
+  const inv = 1 / (2 * r + 1);
+  for (let l = 0; l < lines; l++) {
+    const base = horizontal ? l * W : l;
+    let acc = 0;
+    for (let i = -r; i <= r; i++) acc += src[base + Math.min(n - 1, Math.max(0, i)) * step];
+    for (let i = 0; i < n; i++) {
+      tmp[base + i * step] = acc * inv;
+      const add = Math.min(n - 1, i + r + 1), sub = Math.max(0, i - r);
+      acc += src[base + add * step] - src[base + sub * step];
+    }
+  }
+  src.set(tmp);
+}
+
+/** A Gaussian blur (σ px) of a W × H float image, as three box passes each way. */
+export function blurField(src: Float32Array, W: number, H: number, sigma: number): Float32Array {
+  const out = Float32Array.from(src), tmp = new Float32Array(src.length);
+  // box radius whose three passes match the Gaussian's spread
+  const r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2));
+  for (let k = 0; k < 3; k++) {
+    boxPass(out, tmp, W, H, r, true);
+    boxPass(out, tmp, W, H, r, false);
+  }
+  return out;
+}
+
+/**
+ * The letters as a float field (y-up rows, two channels per texel): r = the outline, lightly
+ * blurred; g = a wide blur for the tube profile. Floats, not 8-bit: the wide blur changes
+ * so little per pixel that 8-bit steps showed as ripples in the reflections.
+ */
+function bakeField(name: string, font: string, W: number, H: number): Float32Array | null {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   if (!g) return null;
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, W, H);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
   g.font = `700 ${Math.round(W * FONT_FRAC)}px ${font}`;
   g.textAlign = 'left';
-  // letter by letter with a little air between them, so neighbours never melt into one another
+  g.textBaseline = 'middle';
+  g.fillStyle = '#fff';
+  // letter by letter with some air between them, so neighbours never melt into one another
   const gap = W * FONT_FRAC * LETTER_GAP;
   const widths = [...name].map((ch) => g.measureText(ch).width);
   let x = (W - widths.reduce((a, b) => a + b, 0) - gap * (widths.length - 1)) / 2;
-  const xs = widths.map((w) => {
-    const at = x;
-    x += w + gap;
-    return at;
+  [...name].forEach((ch, i) => {
+    g.fillText(ch, x, H / 2);
+    x += widths[i] + gap;
   });
-  const write = (fill: string, blur: number) => {
-    g.filter = `blur(${Math.max(1, W * blur)}px)`;
-    g.fillStyle = fill;
-    [...name].forEach((ch, i) => g.fillText(ch, xs[i], H / 2));
-  };
-  g.globalCompositeOperation = 'lighter';
-  write('#f00', EDGE_BLUR);
-  write('#0f0', TUBE_BLUR);
-  return c;
+  const px = g.getImageData(0, 0, W, H).data;
+  const mask = new Float32Array(W * H);
+  for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4 + 3] / 255;
+  const edge = blurField(mask, W, H, Math.max(1, W * EDGE_BLUR));
+  const tube = blurField(mask, W, H, Math.max(1, W * TUBE_BLUR));
+  const out = new Float32Array(W * H * 2);
+  for (let y = 0; y < H; y++) {
+    const from = y * W, to = (H - 1 - y) * W;
+    for (let i = 0; i < W; i++) {
+      out[(to + i) * 2] = edge[from + i];
+      out[(to + i) * 2 + 1] = tube[from + i];
+    }
+  }
+  return out;
 }
 
 /** A renderer for `canvas`, or null where WebGL2 isn't available (the page then shows plain text). */
@@ -213,7 +248,6 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
 
   const u = (n: string) => gl.getUniformLocation(prog, n);
   const uRes = u('res'), uHole = u('hole'), uTilt = u('tilt'), uT = u('t');
@@ -228,7 +262,7 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
       canvas.height = Hh;
       gl.viewport(0, 0, W, Hh);
       const f = bakeField(name, font, W, Hh);
-      if (f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, f);
+      if (f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, W, Hh, 0, gl.RG, gl.FLOAT, f);
       gl.uniform2f(uRes, W, Hh);
     },
     draw({ hole, tilt, t }) {
