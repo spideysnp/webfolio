@@ -4,6 +4,7 @@ import { setCalm } from '../engine/calm';
 import { layout } from '../engine/layout';
 import Menu from './Menu';
 import Scrollbar from './Scrollbar';
+import { CONTACT, PROJECTS } from './menuModel';
 import { getShell, setShell } from './shellState';
 
 function LocationProbe() {
@@ -118,7 +119,7 @@ it('footer: email, GitHub and LinkedIn, no résumé', () => {
   expect(p.querySelector('a[href="https://github.com/spideysnp"]')).toHaveTextContent('GitHub ↗');
   expect(p.querySelector('a[href="https://www.linkedin.com/in/ciriloperez"]')).toHaveTextContent('LinkedIn ↗');
   expect(p).not.toHaveTextContent(/résumé/i);
-  expect(p.querySelectorAll('.mseg[data-boxable]')).toHaveLength(6);
+  expect(p.querySelectorAll('.mseg[data-boxable]')).toHaveLength(7);
 });
 
 it('choosing Pipeline scrolls to layout.box("pipeline").top and closes', () => {
@@ -190,7 +191,7 @@ it('a page item glides the map to the new page at its top, not the old page\'s s
   expect(getShell().menuOpen).toBe(false);
   const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
   const you = panel().querySelector<HTMLElement>('.mmap .you')!;
-  expect(parseFloat(you.style.top)).toBeCloseTo(Math.max(15, parseFloat(segs[5].style.top)));
+  expect(parseFloat(you.style.top)).toBeCloseTo(Math.max(15, parseFloat(segs[CONTACT].style.top)));
   expect(read.textContent).toBe('0% READ');
 });
 
@@ -217,7 +218,7 @@ it('redraws the map while open when the window resizes', () => {
   });
   renderAt('/');
   fireEvent.click(menuButton());
-  const last = () => panel().querySelectorAll<HTMLElement>('.mmap .mseg')[5];
+  const last = () => panel().querySelectorAll<HTMLElement>('.mmap .mseg')[CONTACT];
   expect(parseFloat(last().style.top) + parseFloat(last().style.height)).toBeCloseTo(600);
   mapH = 400;
   fireEvent(window, new Event('resize'));
@@ -249,13 +250,13 @@ it('while open, scroll keys do not scroll the page underneath', () => {
   expect(fireEvent.keyDown(menuButton(), { key: ' ' })).toBe(true);
 });
 
-it('rows are named Home, About, Pipeline, Say hi, Projects, Contact with no numbers', () => {
+it('rows are named Home, Systems, About, Pipeline, Say hi, Projects, Contact with no numbers', () => {
   renderAt('/');
   fireEvent.click(menuButton());
-  const names = ['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact'];
+  const names = ['Home', 'Systems', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact'];
   const dialog = screen.getByRole('dialog', { name: 'Menu' });
   const rows = [...dialog.querySelectorAll<HTMLAnchorElement>('.mi')];
-  expect(rows).toHaveLength(6);
+  expect(rows).toHaveLength(7);
   rows.forEach((row, i) => {
     expect(row).toHaveAccessibleName(names[i]);
     expect(within(dialog).getByRole('link', { name: names[i] })).toBe(row);
@@ -394,10 +395,10 @@ describe('the scrollbar to map morph', () => {
     expect(parseFloat(fly!.querySelector<HTMLElement>('.mgreen')!.style.height)).toBe(0);
     // On a project page the whole bar is the Projects region.
     const segs = fly!.querySelectorAll<HTMLElement>('.mseg');
-    expect(segs).toHaveLength(6);
-    expect(parseFloat(segs[4].style.height)).toBeCloseTo(700);
-    expect(segs[4].style.opacity).toBe('1');
-    [0, 1, 2, 3, 5].forEach((i) => expect(parseFloat(segs[i].style.height)).toBe(0));
+    expect(segs).toHaveLength(7);
+    expect(parseFloat(segs[PROJECTS].style.height)).toBeCloseTo(700);
+    expect(segs[PROJECTS].style.opacity).toBe('1');
+    [0, 1, 2, 3, 4, CONTACT].forEach((i) => expect(parseFloat(segs[i].style.height)).toBe(0));
     // No top-down reveal.
     expect(calls.some((c) => JSON.stringify(c.keyframes).includes('inset('))).toBe(false);
   });
@@ -418,8 +419,8 @@ describe('the scrollbar to map morph', () => {
     renderWithBar('/contact');
     fireEvent.click(menuButton());
     const segs = document.getElementById('mapFly')!.querySelectorAll<HTMLElement>('.mseg');
-    expect(parseFloat(segs[5].style.height)).toBeCloseTo(700);
-    [0, 1, 2, 3, 4].forEach((i) => expect(parseFloat(segs[i].style.height)).toBe(0));
+    expect(parseFloat(segs[CONTACT].style.height)).toBeCloseTo(700);
+    [0, 1, 2, 3, 4, PROJECTS].forEach((i) => expect(parseFloat(segs[i].style.height)).toBe(0));
   });
 });
 
@@ -429,12 +430,12 @@ it('markers: a name and line per stop, toned by the knob, the next one flagged, 
   fireEvent.click(menuButton());
   const marks = [...panel().querySelectorAll<HTMLElement>('.mmap .mmark')];
   const labs = marks.map((m) => m.querySelector<HTMLElement>('.mlab')!);
-  expect(labs.map((l) => l.textContent)).toEqual(['Home', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact']);
+  expect(labs.map((l) => l.textContent)).toEqual(['Home', 'Systems', 'About', 'Pipeline', 'Say hi', 'Projects', 'Contact']);
   labs.forEach((l) => expect(l).toHaveClass('font-heavy'));
   marks.forEach((m) => expect(m.querySelector('.mline')).not.toBeNull());
-  expect(marks.map((m) => m.dataset.tone)).toEqual(['above', 'above', 'above', 'above', 'cur', 'below']);
+  expect(marks.map((m) => m.dataset.tone)).toEqual(['above', 'above', 'above', 'above', 'above', 'cur', 'below']);
   // On Projects, Contact is next.
-  expect(marks.map((m) => 'next' in m.dataset)).toEqual([false, false, false, false, false, true]);
+  expect(marks.map((m) => 'next' in m.dataset)).toEqual([false, false, false, false, false, false, true]);
   // Each marker spans its region.
   const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
   marks.forEach((m, i) => {
@@ -442,10 +443,10 @@ it('markers: a name and line per stop, toned by the knob, the next one flagged, 
     expect(m.style.height).toBe(segs[i].style.height);
   });
   // The regions' cursor labels are the section names; the markers say where they go.
-  expect([...segs].map((s) => s.dataset.cursor)).toEqual(['home', 'about', 'pipeline', 'say hi', 'projects', 'contact']);
-  expect(marks[5].dataset.cursor).toBe('go to contact');
+  expect([...segs].map((s) => s.dataset.cursor)).toEqual(['home', 'systems', 'about', 'pipeline', 'say hi', 'projects', 'contact']);
+  expect(marks[CONTACT].dataset.cursor).toBe('go to contact');
   // Clicking a marker goes there like its row.
-  fireEvent.click(marks[5]);
+  fireEvent.click(marks[CONTACT]);
   act(() => vi.advanceTimersByTime(1500));
   expect(getShell().menuOpen).toBe(false);
 });
@@ -459,7 +460,7 @@ it('calm: the green fill and knob are drawn in their end state', () => {
   const you = panel().querySelector<HTMLElement>('.mmap .you')!;
   const prog = panel().querySelector<HTMLElement>('.mmap .mtrack .mgreen')!;
   const segs = panel().querySelectorAll<HTMLElement>('.mmap .mseg');
-  const mid = parseFloat(segs[4].style.top) + parseFloat(segs[4].style.height) / 2;
+  const mid = parseFloat(segs[PROJECTS].style.top) + parseFloat(segs[PROJECTS].style.height) / 2;
   expect(parseFloat(you.style.top)).toBeCloseTo(mid);
   expect(parseFloat(prog.style.height)).toBeCloseTo(mid);
   // Choosing Contact lands the knob and the line together at once.

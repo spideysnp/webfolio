@@ -33,6 +33,11 @@ export default function Home() {
       <Section id="hero">
         <Hero />
       </Section>
+      <Section id="hud" className="bg-gradient-to-b from-white to-sky3">
+        <h2 id="hud-title" className="font-display text-4xl font-semibold text-ink">
+          Systems
+        </h2>
+      </Section>
       <Placeholder id="about" title="About" />
       <Placeholder id="pipeline" title="Pipeline" />
       <Placeholder id="talk" title="Say hi" />

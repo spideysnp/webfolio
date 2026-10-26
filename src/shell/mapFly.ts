@@ -15,7 +15,7 @@ import { animate } from 'motion/mini';
 import { isCalm } from '../engine/calm';
 import { layout } from '../engine/layout';
 import { clamp } from '../engine/math';
-import { HOME_IDS, type MapSeg } from './menuModel';
+import { CONTACT, HOME_IDS, MENU_ITEMS, PROJECTS, type MapSeg } from './menuModel';
 import { sbarRefs } from './Scrollbar';
 import { ARROW_CAP } from './scrollbarModel';
 
@@ -69,8 +69,8 @@ const rectOf = (el: Element): Box => {
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 };
 
-/** The region that is the whole track on a page other than Home (Projects 4, Contact 5); -1 on Home. */
-const wholeRegion = (page: string) => (page === '/projects' ? 4 : page === '/contact' ? 5 : -1);
+/** The region that is the whole track on a page other than Home (PROJECTS, CONTACT); -1 on Home. */
+const wholeRegion = (page: string) => (page === '/projects' ? PROJECTS : page === '/contact' ? CONTACT : -1);
 
 /** Where the track, each region and the knob sit on the scrollbar right now (regions over the track, above the arrow cap). */
 function barRects(page: string): Rects | null {
@@ -84,11 +84,11 @@ function barRects(page: string): Rects | null {
   const docH = Math.max(1, layout.docH);
   const whole = wholeRegion(page);
   const segs: Box[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < MENU_ITEMS.length; i++) {
     // Regions not on this page sit as lines at the end of the track they come before or after.
-    let top = whole < 0 ? (i < 4 ? top0 : top0 + H) : i < whole ? top0 : top0 + H;
+    let top = whole < 0 ? (i < HOME_IDS.length ? top0 : top0 + H) : i < whole ? top0 : top0 + H;
     let h = 0, opacity = 0;
-    if (whole < 0 && i < 4) {
+    if (whole < 0 && i < HOME_IDS.length) {
       const m = layout.box(HOME_IDS[i]);
       top = top0 + clamp(m.top / docH, 0, 1) * H;
       h = clamp(m.h / docH, 0, 1) * H;
