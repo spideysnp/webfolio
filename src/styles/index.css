@@ -1100,3 +1100,34 @@ html.cur-off .cur-tag {
   pointer-events: none;
   z-index: 1;
 }
+
+/* HUD scene idle drift: ribbons flow, rings breathe. Calm zeroes the durations above;
+   #hud.off (set when the section is off screen) pauses them. */
+@layer components {
+  .hud-ribbon {
+    animation: hud-flow 40s linear infinite;
+  }
+  .hud-ring {
+    animation: hud-breathe 6s ease-in-out infinite;
+  }
+  .hud-ring-1 { animation-delay: -1.5s; }
+  .hud-ring-2 { animation-delay: -3s; }
+  .hud-ring-3 { animation-delay: -4.5s; }
+  #hud.off .hud-ribbon,
+  #hud.off .hud-ring {
+    animation-play-state: paused;
+  }
+}
+@keyframes hud-flow {
+  to {
+    stroke-dashoffset: -960;
+  }
+}
+@keyframes hud-breathe {
+  0%, 100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
