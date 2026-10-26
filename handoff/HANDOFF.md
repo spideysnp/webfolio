@@ -12,9 +12,10 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Performance rules for the real build: `docs/notes/performance-rules.md`.
 - **Status:** mockup finished (round 44). Real build: Plan 1 (foundation) merged into local `main`; Plan 2 (shell &
   navigation: jelly nav pill, menu + page map, framed cursor, Aero scrollbar, bubble-flood page transition with sound,
-  keyboard stops, section glides) done on local branch `build/shell`. Nothing is pushed to GitHub (owner's rule).
-  `npm run dev` → http://localhost:5173/webfolio/. Next: Plan 3 (Hero), per the roadmap in
-  `docs/superpowers/plans/2026-10-18-foundation-and-deploy.md`.
+  keyboard stops, section glides) done on local branch `build/shell`; Plan 3 (quick fixes) on `build/quick-fixes`; Plan 4
+  (Hero: bubbles, sun + light leak, centred liquid-metal title, aurora ribbons) on `build/hero`
+  (`docs/superpowers/plans/2026-10-23-hero.md`). Nothing is pushed to GitHub (owner's rule).
+  `npm run dev` → http://localhost:5173/webfolio/. Next: HUD section (see "Next batch" below).
 
 ## Owner's details (already in the mockup)
 - Name **Cirilo** (hero shows `CIRILO`). Subtitle: `DATA ENGINEERING & CYBERSECURITY · BUILDING INTELLIGENCE FOR THE PHYSICAL WORLD`.
@@ -65,6 +66,18 @@ Read this first in a new chat. It records where the work stands as of **round 44
   similar-sized ones (> 0.6×) have a 6% chance to join as a double bubble. Stationary sun with slowly turning rays.
   Scrolling swells the sun into a light leak (red/cyan ring circling the sun, glow spots orbiting and spreading, screen washing bright),
   peaking ~60% down the hero and clearing into About. Name `CIRILO` with soft cloud glow; hover parts it in a circle (r 30 × window scale).
+  **Real build (Plan 4) replaces the smoke title:** `CIRILO` is centred in the hero as polished silver chrome, drawn on the GPU
+  (`LiquidTitle` + `metalGL.ts`, WebGL2), after the owner's chrome-spheres reference (2026-10-26). The letters are baked once,
+  letter by letter with 0.1 × letter-size spacing, into a float field (RG16F; 8-bit showed as ripples): r = outline (Gaussian
+  σ 0.011 × width, so the letters are puffy and round, not boxy), g = tube profile (σ 0.02 × width, so there are no flat tops).
+  The bake (~20 ms, `blurField`) runs once at load (twice only if the font wasn't ready) and after a resize settles. Each stroke is a round tube (normal strength 0.02 × width) whose normals mirror a small world: a
+  lavender-grey sky with white cloud streaks, a bright haze on a thin dark horizon line, sandy ground with dark rocks; layered
+  white highlights (pow 140 / 24 / 6), a contrast curve, sides a little darker as they turn away, thin dark edge line. No grid, not see-through (the earlier SVG version read as glass with a grid
+  and lagged on hover). The pointer subtracts a round field with a slightly rippling edge from both channels, so the metal
+  parts with rounded chrome walls and flows back together as the gap shrinks; the view tilts a little toward the pointer; the
+  title bobs (`floaty`). It only draws while the gap or tilt moves (~1 ms per draw); idle it never draws. Without WebGL2 the
+  name is plain text with a chrome gradient. Subtitle centred under it. The title fades as it nears the top
+  (`clamp((top − sy − 70) / (vh × 0.22), 0, 1)`). Calm: no gap, tilt or bob. Tuning: `env()` in `metalGL.ts`.
 - **About** (pinned, 640vh; canvas `#aboutCv`, `drawAbout`): scroll-scrubbed build-up after justus-john.com's KI section, in Aero
   style: glass prompt types "What can Cirilo build with my data?" (autocomplete ghost + Tab accept) → token chips with ids →
   embedding grid → one column per token → self-attention arcs → feed-forward net (layer 01–12/12) → autoregressive: for each of
@@ -148,6 +161,18 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Open small edges: menu opened mid-flood picks against the shown page; `aria-current` follows the shown page while the pill
   follows the target for ~0.4 s; "Projects" from `/projects/:slug` only glides the map (revisit in Plan 7);
   touch-swipe under the open menu isn't locked (mockup same).
+
+## Plan 4 (Hero) — decisions and carry-forwards
+- Built as `src/home/hero/`: `Hero.tsx` puts `#heroBg` (photo `grass_shore_blue_waves`, center 40% / cover), `HeroLight`
+  (fixed canvas, z 6), `HeroBubbles` (`#bubbleZone`, bubbles z 5) and `LiquidTitle` (z 6, last, so above the light) inside
+  `<section id="hero">`. Ribbons (`src/shell/Ribbons.tsx`, z 1) mount in `Shell` on every page.
+- `#hero` is exactly `height: 100vh` (HeroLight's backing height is `layout.box('hero').h`). It has `overflow: hidden` but no
+  `contain`: containment would make `#hero` the containing block of the fixed light canvas and clip the leak out of About.
+- `#hero.off` while out of view pauses the bubble film spin. Accepted trade-off: SVG goo + specular filters on the one title SVG.
+- Open: `#heroBg` has the mockup's `inset: -6vh 0 0 0` / `will-change` but no parallax yet (mockup moved it
+  `translateY(min(sy, vh) × 0.35) scale(1.08)`); the owner's "sky graphic in hero" note; title rects (gap, fade) are cached at
+  mount, on resize and on layout changes, so a late font swap that only moves the subtitle can leave them a few px off; minor
+  review items are in `.superpowers/sdd/2026-10-23-hero/progress.md`.
 
 ## Gotchas found along the way
 - SVG ids `gooA`/`gooB` belong to the player-button filters; the close-bubble split uses `blobA`/`blobB` + `blobGoo`.

@@ -8,6 +8,7 @@ import Cursor from './shell/Cursor';
 import { startKeyboard } from './shell/keyboard';
 import Menu from './shell/Menu';
 import PageTransition, { useShownLocation } from './shell/PageTransition';
+import Ribbons from './shell/Ribbons';
 import { startScroll } from './shell/scroll';
 import Scrollbar from './shell/Scrollbar';
 import { PAGE_CONTENT_ID } from './shell/scrollbarModel';
@@ -40,6 +41,7 @@ function Shell() {
     <>
       <TopBar />
       <Menu />
+      <Ribbons />
       <div id={PAGE_CONTENT_ID}>
         <Outlet />
       </div>

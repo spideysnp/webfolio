@@ -16,3 +16,6 @@ export const smooth = (a: number, b: number, x: number): number => {
   const t = seg(x, a, b);
   return t * t * (3 - 2 * t);
 };
+
+/** How big a window is next to a 1440 x 900 laptop, clamped to 0.4–1.3; cursor gaps and bubbles scale with it. */
+export const vscale = (vw: number, vh: number): number => clamp(Math.min(vw / 1440, vh / 900), 0.4, 1.3);

@@ -1,0 +1,162 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { setCalm } from '../../engine/calm';
+import { layout } from '../../engine/layout';
+import { setShell } from '../../shell/shellState';
+import LiquidTitle from './LiquidTitle';
+import { createMetal, type MetalFrame } from './metalGL';
+
+vi.mock('./metalGL', () => ({ createMetal: vi.fn() }));
+
+let queue: FrameRequestCallback[] = [];
+const frame = (t: number) =>
+  act(() => {
+    const q = queue;
+    queue = [];
+    for (const cb of q) cb(t);
+  });
+const frames = (n: number, from = 0) => {
+  for (let i = 1; i <= n; i++) frame(from + i * 17);
+};
+const mount = (path = '/') =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <LiquidTitle name="CIRILO" subtitle="DATA ENGINEERING" />
+    </MemoryRouter>,
+  );
+const rect = (left: number, top: number) => ({ left, top, width: 1000, height: 260, right: left + 1000, bottom: top + 260, x: left, y: top, toJSON() {} }) as DOMRect;
+
+/** A fake renderer recording every draw. */
+let draws: MetalFrame[] = [];
+let resizes: [number, number][] = [];
+const metal = () => ({
+  resize: (w: number, h: number) => void resizes.push([w, h]),
+  draw: (f: MetalFrame) => void draws.push(structuredClone(f)),
+  dispose: vi.fn(),
+});
+const last = () => draws[draws.length - 1];
+// the canvas spans 1000 × 260 px from (50, 100), so client (550, 230) is canvas (500, 130)
+const over = (pointerType = 'mouse') => fireEvent.pointerMove(window, { clientX: 550, clientY: 230, pointerType });
+
+beforeEach(() => {
+  queue = [];
+  draws = [];
+  resizes = [];
+  vi.mocked(createMetal).mockImplementation(metal);
+  vi.stubGlobal('innerWidth', 1440); // layout re-measures the window on mount
+  vi.stubGlobal('innerHeight', 900);
+  layout.sy = 0;
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (queue.push(cb), queue.length));
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(50, 100));
+  vi.spyOn(layout, 'inView').mockReturnValue(true);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it('renders an h1 named CIRILO with the metal canvas hidden from screen readers, and the subtitle under it', () => {
+  mount();
+  const h1 = screen.getByRole('heading', { level: 1, name: 'CIRILO' });
+  expect(h1).toHaveAttribute('id', 'hero-title');
+  expect(h1.querySelector('canvas')).toHaveAttribute('aria-hidden', 'true');
+  expect(screen.getByText('DATA ENGINEERING').tagName).toBe('P');
+  expect(h1.compareDocumentPosition(screen.getByText('DATA ENGINEERING')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(resizes[0]).toEqual([1000, 260]);
+});
+
+it('without WebGL2 the name shows as plain text', () => {
+  vi.mocked(createMetal).mockReturnValue(null);
+  mount();
+  expect(document.querySelector('.h-title canvas')).toBeNull();
+  expect(document.querySelector('.lt-plain')).toHaveTextContent('CIRILO');
+  expect(screen.getByRole('heading', { level: 1, name: 'CIRILO' })).toBeInTheDocument();
+});
+
+it('draws once at rest, then nothing while idle', () => {
+  mount();
+  frames(5);
+  expect(draws).toHaveLength(1);
+  expect(last().hole.r).toBe(0);
+  frames(360, 200); // ~6 s with no pointer
+  expect(draws).toHaveLength(1);
+});
+
+it('the gap opens under the pointer and a touch pointerup closes it', () => {
+  mount();
+  over('touch');
+  frames(30);
+  expect(last().hole.r).toBeCloseTo(34, 0);
+  expect(last().hole.x).toBeCloseTo(500, 0);
+  expect(last().hole.y).toBeCloseTo(130, 0);
+  fireEvent.pointerUp(window, { pointerType: 'touch' });
+  frames(60, 600);
+  expect(last().hole.r).toBe(0);
+});
+
+it('the gap closes when the pointer is more than R outside the title, then drawing stops', () => {
+  mount();
+  over();
+  frames(30);
+  fireEvent.pointerMove(window, { clientX: 550, clientY: 100 + 260 + 40, pointerType: 'mouse' });
+  frames(120, 600);
+  expect(last().hole.r).toBe(0);
+  expect(last().tilt).toEqual({ x: 0, y: 0 });
+  const n = draws.length;
+  frames(120, 3000);
+  expect(draws).toHaveLength(n);
+});
+
+it('the reflection tilts toward the pointer near the title', () => {
+  mount();
+  fireEvent.pointerMove(window, { clientX: 1040, clientY: 340, pointerType: 'mouse' }); // near the bottom-right corner
+  frames(30);
+  expect(last().tilt.x).toBeGreaterThan(0.5);
+  expect(last().tilt.y).toBeGreaterThan(0.5);
+});
+
+it('calm: no gap and no tilt', () => {
+  setCalm(true);
+  mount();
+  over();
+  frames(30);
+  expect(draws.every((d) => d.hole.r === 0 && d.tilt.x === 0 && d.tilt.y === 0)).toBe(true);
+});
+
+it('the gap follows the title as it moves without a resize (the bob)', () => {
+  mount();
+  over();
+  frames(30);
+  vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue(rect(150, 112));
+  frames(60, 600);
+  expect(last().hole.x).toBeCloseTo(400, 0);
+  expect(last().hole.y).toBeCloseTo(118, 0);
+});
+
+it('does no work while pageHidden(), out of view, or off the home page', () => {
+  mount();
+  over();
+  setShell({ covered: true });
+  frames(10);
+  expect(draws).toHaveLength(0);
+  setShell({ covered: false });
+  vi.mocked(layout.inView).mockReturnValue(false);
+  frames(10, 300);
+  expect(draws).toHaveLength(0);
+});
+
+it('does no work off the home page', () => {
+  mount('/about');
+  over();
+  frames(10);
+  expect(draws).toHaveLength(0);
+});
+
+it('releases the renderer on unmount', () => {
+  const r = metal();
+  vi.mocked(createMetal).mockReturnValue(r);
+  const view = mount();
+  view.unmount();
+  expect(r.dispose).toHaveBeenCalled();
+});

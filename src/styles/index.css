@@ -920,3 +920,176 @@ html.cur-off .cur-tag {
     outline-offset: 2px;
   }
 }
+
+/* Hero section: exactly one window tall (HeroLight's canvas backing height is #hero's height).
+   No `contain`: it would make #hero the containing block of the fixed light canvas and clip it. */
+#hero {
+  height: 100vh;
+  overflow: hidden;
+}
+#heroBg {
+  position: absolute;
+  inset: -6vh 0 0 0;
+  background-position: center 40%;
+  background-size: cover;
+  will-change: transform;
+}
+#bubbleZone {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Hero bubbles (mockup .rb): a soap bubble in sunlight, painted once; the film image (see film.ts) turns slowly inside it. */
+@layer components {
+  .rb {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 50%;
+    z-index: 5;
+    --hx: 50%;
+    --hy: 50%;
+    --hr: 0px;
+    background:
+      radial-gradient(circle at 33% 27%, rgba(255, 255, 255, 0.9) 0 1.2%, rgba(255, 255, 255, 0.42) 2.8%, rgba(255, 255, 255, 0.08) 7%, rgba(255, 255, 255, 0) 12%),
+      radial-gradient(circle at 71% 79%, rgba(255, 255, 255, 0.7) 0 0.8%, rgba(255, 255, 255, 0.2) 2.6%, rgba(255, 255, 255, 0) 6%),
+      radial-gradient(ellipse 33% 21% at 38% 31%, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0) 76%),
+      radial-gradient(ellipse 27% 11% at 63% 77%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 70%),
+      radial-gradient(ellipse 72% 48% at 52% 68%, rgba(40, 110, 210, 0.09), rgba(40, 110, 210, 0) 70%),
+      radial-gradient(circle, rgba(255, 255, 255, 0) 0 46%, rgba(215, 240, 255, 0.1) 57%, rgba(255, 255, 255, 0.3) 64.5%, rgba(255, 255, 255, 0.9) 69.1%, rgba(170, 210, 255, 0.5) 70.1%, rgba(255, 255, 255, 0) 71%);
+    will-change: transform;
+    contain: layout paint;
+  }
+  /* the hole that tears open is only added while it pops: a mask on every bubble every frame was the main lag */
+  .rb.popping {
+    -webkit-mask: radial-gradient(circle at var(--hx) var(--hy), transparent var(--hr), #000 calc(var(--hr) + 1px));
+    mask: radial-gradient(circle at var(--hx) var(--hy), transparent var(--hr), #000 calc(var(--hr) + 1px));
+  }
+  .rb::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    background: var(--filmImg) center / 100% 100% no-repeat;
+    opacity: 0.85;
+    animation: film 14s linear infinite;
+    animation-delay: var(--fd, 0s);
+    will-change: transform;
+  }
+  html.calm .rb::before {
+    animation: none;
+  }
+  #hero.off .rb::before {
+    animation-play-state: paused;
+  }
+  .mist {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 6;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    animation: mistout 0.35s ease-out forwards;
+  }
+  .drop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 6;
+    background: radial-gradient(circle at 35% 30%, #fff, rgba(190, 235, 255, 0.8));
+  }
+}
+@keyframes film {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mistout {
+  from {
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.25);
+    opacity: 0;
+  }
+}
+
+/* Hero title (LiquidTitle): chrome letters centred in the hero, the subtitle centred under them, bobbing gently. */
+@layer components {
+  .h-title {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    text-align: center;
+    color: #fff;
+  }
+  .h-title .h-float {
+    animation: floaty 7s ease-in-out infinite;
+  }
+  html.calm .h-title .h-float {
+    animation: none;
+  }
+  #hero.off .h-title .h-float {
+    animation-play-state: paused;
+  }
+  .h-title h1 {
+    margin: 0;
+    line-height: 0;
+  }
+  /* the liquid-metal letters (WebGL, metalGL.ts) */
+  .h-title .lt-metal {
+    display: block;
+    width: min(92vw, 1100px);
+    aspect-ratio: 1000 / 260;
+  }
+  /* without WebGL2: the name as plain text with a chrome gradient */
+  .h-title .lt-plain {
+    display: block;
+    font-size: min(19vw, 231px);
+    font-weight: 700;
+    line-height: 1.2;
+    background: linear-gradient(180deg, #4d82cf 0%, #e6f1ff 46%, #fff 49%, #1a2a3c 50%, #4f7a2c 56%, #d6ecb8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgba(12, 30, 60, 0.7);
+  }
+  .h-title p {
+    margin: 12px 0 0;
+    padding: 0 16px;
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: clamp(14px, 1.5vw, 20px);
+    letter-spacing: 0.2em;
+    text-shadow: 0 2px 0 rgba(0, 70, 140, 0.3), 0 0 30px rgba(255, 255, 255, 0.6);
+  }
+}
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(-0.4deg);
+  }
+}
+
+/* aurora ribbons: one strip down the right of every page, under the content */
+#spiral {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 30vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 1;
+}
