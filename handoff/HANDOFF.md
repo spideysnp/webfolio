@@ -69,9 +69,9 @@ Read this first in a new chat. It records where the work stands as of **round 44
   **Real build (Plan 4) replaces the smoke title:** `CIRILO` is centred in the hero as polished silver chrome, drawn on the GPU
   (`LiquidTitle` + `metalGL.ts`, WebGL2), after the owner's chrome-spheres reference (2026-10-26). The letters are baked once,
   letter by letter with 0.06 × letter-size spacing, into a field: red = outline (blur 0.004 × width), green = tube profile
-  (blur 0.012 × width). Each stroke is a round tube whose normals act as a mirror of a small world: pale blue-grey cloudy sky,
-  bright horizon haze, a sharp dark line, warm grey ground; sharp white highlights (pow 90) and a soft sheen (pow 10); sides
-  darken as they turn away; thin grey edge line. No grid, not see-through (the earlier SVG version read as glass with a grid
+  (blur 0.012 × width). Each stroke is a round tube (normal strength 0.02 × width) whose normals mirror a small world: a
+  lavender-grey sky with white cloud streaks, a bright haze on a thin dark horizon line, sandy ground with dark rocks; layered
+  white highlights (pow 140 / 24 / 6), a contrast curve, sides a little darker as they turn away, thin dark edge line. No grid, not see-through (the earlier SVG version read as glass with a grid
   and lagged on hover). The pointer subtracts a round field with a slightly rippling edge from both channels, so the metal
   parts with rounded chrome walls and flows back together as the gap shrinks; the view tilts a little toward the pointer; the
   title bobs (`floaty`). It only draws while the gap or tilt moves (~1 ms per draw); idle it never draws. Without WebGL2 the

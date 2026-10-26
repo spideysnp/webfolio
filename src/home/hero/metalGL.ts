@@ -80,16 +80,21 @@ float H(vec2 px) {
 vec3 env(vec3 r) {
   float y = r.y;
   vec3 c;
-  if (y > 0.04) {
-    float k = smoothstep(0.04, 0.9, y);
-    c = mix(vec3(0.93, 0.94, 0.97), vec3(0.50, 0.56, 0.70), k);
-    float streak = sin(r.x * 7.0 + y * 23.0) * sin(r.x * 3.0 - y * 9.0);
-    c += vec3(0.07) * streak * (1.0 - k * 0.5);
-  } else if (y > -0.02) {
-    c = mix(vec3(0.20, 0.19, 0.19), vec3(1.0), smoothstep(-0.02, 0.04, y));
+  if (y > 0.03) {
+    // a lavender-blue sky, nearly white at the horizon, with bright cloud streaks low down
+    float k = smoothstep(0.03, 0.55, y);
+    c = mix(vec3(0.86, 0.87, 0.94), vec3(0.42, 0.46, 0.68), pow(k, 0.7));
+    float cl = sin(r.x * 5.0 + y * 17.0 + sin(r.x * 11.0) * 0.8) * 0.5 + 0.5;
+    c = mix(c, vec3(0.97, 0.97, 1.0), smoothstep(0.45, 1.0, cl) * (1.0 - k * 0.6) * 0.5);
+  } else if (y > -0.015) {
+    // the bright haze sitting on a thin dark horizon line
+    c = mix(vec3(0.06, 0.08, 0.16), vec3(0.98, 0.98, 1.0), smoothstep(-0.015, 0.03, y));
   } else {
-    float k = smoothstep(-0.02, -0.8, y);
-    c = mix(vec3(0.30, 0.28, 0.27), vec3(0.72, 0.69, 0.64), k);
+    // sandy ground, pale far off and darker near, with dark rocks
+    float k = smoothstep(-0.015, -0.7, y);
+    c = mix(vec3(0.78, 0.72, 0.63), vec3(0.32, 0.28, 0.25), k);
+    float rk = sin(r.x * 9.0 + 1.3) * sin(y * 14.0 - 0.7) * 0.5 + 0.5;
+    c = mix(c, vec3(0.10, 0.09, 0.09), smoothstep(0.55, 0.8, rk) * smoothstep(0.08, 0.4, -y) * 0.85);
   }
   return c;
 }
@@ -109,7 +114,7 @@ void main() {
   float e = 3.0;
   float hx = H(px + vec2(e, 0.0)) - H(px - vec2(e, 0.0));
   float hy = H(px + vec2(0.0, e)) - H(px - vec2(0.0, e));
-  float s = res.x * 0.012;
+  float s = res.x * 0.02;
   // normal with y up (the pixel y runs down)
   vec3 n = normalize(vec3(-hx * s, hy * s, 1.0));
 
@@ -124,15 +129,17 @@ void main() {
   // polished highlights: a sharp white hot spot and a broad soft sheen from a light up-left
   vec3 L = normalize(vec3(-0.5 + tilt.x * 0.2, 0.65, 0.6));
   float sp = max(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0);
-  col += vec3(1.0) * pow(sp, 90.0) * 1.3 + vec3(0.95, 0.97, 1.0) * pow(sp, 10.0) * 0.18;
+  col += vec3(1.0) * (pow(sp, 140.0) * 1.6 + pow(sp, 24.0) * 0.35 + pow(sp, 6.0) * 0.08);
 
-  // chrome is a touch darker than what it reflects, and darkest where the tube turns fully away
-  col *= 0.9;
-  col *= mix(1.0, 0.72, smoothstep(0.55, 0.98, 1.0 - n.z));
+  // where the tube turns fully away it catches less light
+  col *= mix(1.0, 0.8, smoothstep(0.6, 0.98, 1.0 - n.z));
+  // polished chrome is contrasty: push the darks down and the lights up
+  col = clamp(col, 0.0, 1.0);
+  col = mix(col, col * col * (3.0 - 2.0 * col), 0.6);
 
-  // the thinnest grey line right at the edge, so the letters hold against a pale sky
+  // a thin dark line right at the edge, so the letters hold against a pale sky
   float rim = 1.0 - smoothstep(0.5, 0.53, f);
-  col = mix(col, vec3(0.18, 0.2, 0.24), rim * 0.6);
+  col = mix(col, vec3(0.10, 0.11, 0.14), rim * 0.5);
 
   col = clamp(col, 0.0, 1.0);
   // premultiplied: the metal over its own shadow
