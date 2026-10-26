@@ -52,17 +52,17 @@ export type Flow = {
 /** About this many cells across the title. */
 const FLOW_COLS = 96;
 /** How strongly the pointer's motion drags the metal, and how hard it pushes out from under it. */
-const DRAG = 0.32;
-const SPREAD = 0.045;
+const DRAG = 0.5;
+const SPREAD = 0.06;
 /** The pointer's reach, × R. */
-const FLOW_REACH = 2.2;
+const FLOW_REACH = 2.6;
 /** Spring back to rest and damping, per 16.7 ms: under-damped, so it wobbles once or twice. */
-const SPRING = 0.07;
-const DAMP = 0.86;
+const SPRING = 0.045;
+const DAMP = 0.9;
 /** How much each cell follows its neighbours, per 16.7 ms. */
 const SMOOTH = 0.18;
 /** Furthest the metal is ever pushed, × R. */
-const MAX_PUSH = 1.6;
+const MAX_PUSH = 2.4;
 
 export function newFlow(w: number, h: number): Flow {
   const cell = Math.max(4, w / FLOW_COLS);

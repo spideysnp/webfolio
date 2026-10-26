@@ -71,10 +71,10 @@ describe('flow', () => {
     expect(f.s.every((v) => v === 0)).toBe(true);
   });
 
-  it('never pushes the metal further than 1.6 R', () => {
+  it('never pushes the metal further than 2.4 R', () => {
     const f = newFlow(1000, 260);
     for (let i = 0; i < 200; i++) stepFlow(f, { x: 500, y: 130 }, { x: 40, y: 0 }, R, F, false);
-    for (let i = 0; i < f.s.length; i += 4) expect(Math.hypot(f.s[i], f.s[i + 1])).toBeLessThanOrEqual(R * 1.6 + 1e-3);
+    for (let i = 0; i < f.s.length; i += 4) expect(Math.hypot(f.s[i], f.s[i + 1])).toBeLessThanOrEqual(R * 2.4 + 1e-3);
   });
 
   it('calm: at rest at once', () => {

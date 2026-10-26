@@ -2,8 +2,8 @@
  * The liquid-metal title without WebGL (it can be switched off in the browser):
  * the same shading as metalGL's shader, done in JS on a 2D canvas at 1× resolution.
  * The whole title is shaded once after each bake. After that each frame re-shades only
- * the box the gap and the liquid's flow are changing; while it moves that box is shaded
- * in 2 × 2 blocks (3 × 3 or 4 × 4 when it is big) and, once it settles, once more at full
+ * the box the gap and the liquid's flow are changing; while it moves that box is shaded at
+ * ½ (⅓ or ¼ when it is big) resolution and scaled up smoothly, and once it settles, once more at full
  * resolution a band of rows per frame, so even a drag across the whole title stays smooth. No pointer tilt here.
  */
 import type { Flow } from './liquidModel';
@@ -116,23 +116,28 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
   const Ll = Math.hypot(-0.5, 0.65, 0.6), Lx = -0.5 / Ll, Ly = 0.65 / Ll, Lz = 0.6 / Ll;
   const SH = [0.05, 0.08, 0.14], RIM = [0.1, 0.11, 0.14];
 
-  /** Shade the pixels in `b` into `img`; `step` 2 shades every other pixel and fills 2 × 2 blocks. */
-  const shade = (b: Box, step = 1) => {
+  // the low-resolution copy of a moving area, scaled up smoothly onto the canvas
+  const low = document.createElement('canvas');
+  const lg = low.getContext('2d');
+  /**
+   * Shade the pixels in `b`. `step` 1: into `img` at full resolution. `step` n > 1: one pixel in
+   * n × n, into a small image that `paintLow` scales up with smoothing (soft, never blocky).
+   */
+  const shade = (b: Box, step = 1): ImageData => {
     fillPixels(b);
-    const d = img!.data, e = 2, s = W * 0.02, shx = W * 0.004, shy = W * 0.012;
+    const lw = Math.ceil((b.x1 - b.x0) / step), lh = Math.ceil((b.y1 - b.y0) / step);
+    const out = step === 1 ? img! : g.createImageData(lw, lh);
+    const d = out.data, e = 2, s = W * 0.02, shx = W * 0.004, shy = W * 0.012;
     const put = (x: number, y: number, r: number, gg: number, bb: number, al: number) => {
-      for (let yy = y; yy < Math.min(b.y1, y + step); yy++) {
-        for (let xx = x; xx < Math.min(b.x1, x + step); xx++) {
-          const i = (yy * W + xx) * 4;
-          d[i] = r; d[i + 1] = gg; d[i + 2] = bb; d[i + 3] = al;
-        }
-      }
+      const i = step === 1 ? (y * W + x) * 4 : (((y - b.y0) / step) * lw + (x - b.x0) / step) * 4;
+      d[i] = r; d[i + 1] = gg; d[i + 2] = bb; d[i + 3] = al;
     };
     for (let y = b.y0; y < b.y1; y += step) {
       for (let x = b.x0; x < b.x1; x += step) {
         const px = x + 0.5, py = y + 0.5;
         const f = fv(px, py, 0);
-        const aa = Math.max(Math.abs(fv(px + 1, py, 0) - f) + Math.abs(fv(px, py + 1, 0) - f), 1e-4);
+        // the edge's softness: one output pixel wide (wider when each sample stands for step × step pixels)
+        const aa = Math.max(Math.abs(fv(px + 1, py, 0) - f) + Math.abs(fv(px, py + 1, 0) - f), 1e-4) * step;
         const a = sstep(0.5 - aa, 0.5 + aa, f);
         const sh = sstep(0.08, 0.55, fv(px - shx, py - shy, 0)) * 0.28;
         if (a <= 0) {
@@ -157,19 +162,32 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
         const sp = Math.max(-Lz - 2 * ln * nz, 0);
         const hl = Math.pow(sp, 140) * 1.6 + Math.pow(sp, 24) * 0.35 + Math.pow(sp, 6) * 0.08;
         const away = mix(1, 0.8, sstep(0.6, 0.98, 1 - nz));
-        const rim = (1 - sstep(0.5, 0.53, f)) * 0.5;
+        // the thin dark edge line only at full resolution: coarse samples catch it in dots
+        const rim = step === 1 ? (1 - sstep(0.5, 0.53, f)) * 0.5 : 0;
         const alpha = a + sh * (1 - a);
-        const out = [0, 0, 0];
+        const rgb = [0, 0, 0];
         for (let c = 0; c < 3; c++) {
           let v = Math.min(1, Math.max(0, (col[c] + hl) * away));
           v = mix(v, v * v * (3 - 2 * v), 0.6);
           v = mix(v, RIM[c], rim);
           // the metal over its own shadow, then back to straight alpha
-          out[c] = ((v * a + SH[c] * sh * (1 - a)) / alpha) * 255;
+          rgb[c] = ((v * a + SH[c] * sh * (1 - a)) / alpha) * 255;
         }
-        put(x, y, out[0], out[1], out[2], alpha * 255);
+        put(x, y, rgb[0], rgb[1], rgb[2], alpha * 255);
       }
     }
+    return out;
+  };
+  /** Draw a low-resolution shade of `b` (from `shade(b, step)`) over it, scaled up smoothly. */
+  const paintLow = (b: Box, lo: ImageData) => {
+    if (!lg) return;
+    low.width = lo.width;
+    low.height = lo.height;
+    lg.putImageData(lo, 0, 0);
+    g.clearRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(low, 0, 0, lo.width, lo.height, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
   };
 
   const union = (a: Box | null, b: Box | null): Box | null =>
@@ -249,8 +267,8 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
         if (dirty.x1 > dirty.x0 && dirty.y1 > dirty.y0) {
           // coarser while a big area is moving: nobody sees fine detail in liquid on the move
           const area = (dirty.x1 - dirty.x0) * (dirty.y1 - dirty.y0);
-          shade(dirty, area > 120000 ? 4 : area > 50000 ? 3 : 2);
-          blit(dirty);
+          const step = area > 120000 ? 4 : area > 50000 ? 3 : 2;
+          paintLow(dirty, shade(dirty, step));
         }
       } else if (touched) {
         // settled: everything it touched, once more and sharp, a band of rows a frame so it never stutters
