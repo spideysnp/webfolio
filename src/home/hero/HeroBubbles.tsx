@@ -11,7 +11,6 @@ import { addFrameTask } from '../../engine/loop';
 import { layout } from '../../engine/layout';
 import { popSfx } from '../../engine/sfx';
 import { pageHidden } from '../../shell/shellState';
-import { bakeFilm } from './film';
 import { bubScale, bubbleTransform, HERO_BUBBLES, popImpulse, rescale, spawn, step, type BubbleState } from './bubbleModel';
 
 const FRAME_MS = 1000 / 60;
@@ -26,7 +25,6 @@ export default function HeroBubbles() {
     const zone = zoneRef.current;
     if (!zone) return;
     const hero = zone.parentElement ?? zone;
-    bakeFilm();
 
     let W = hero.clientWidth, H = hero.clientHeight, k = bubScale(layout.vw || window.innerWidth, layout.vh || window.innerHeight);
     let bubs: BubbleState[] = [];
@@ -92,10 +90,10 @@ export default function HeroBubbles() {
       place(s, 0);
     };
 
-    const pop = (s: BubbleState, hitX: number, hitY: number, quiet = false) => {
+    const pop = (s: BubbleState, hitX: number, hitY: number) => {
       if (s.gone) return;
       s.gone = true;
-      if (!quiet) popSfx();
+      popSfx();
       const el = els.get(s)!;
       const { x: cx, y: cy, r, full } = s;
       el.classList.add('popping');
@@ -119,7 +117,7 @@ export default function HeroBubbles() {
       later(() => mist.remove(), MIST_MS);
       // the film snaps back into droplets thrown off the rim, mostly away from the tear
       const gk = r / full, ox0 = cx + (hitX - full) * gk, oy0 = cy + (hitY - full) * gk;
-      const away = Math.atan2(cy - oy0, cx - ox0), n = quiet ? 6 : Math.round(14 + r * 0.35);
+      const away = Math.atan2(cy - oy0, cx - ox0), n = Math.round(14 + r * 0.35);
       for (let i = 0; i < n; i++) {
         const rimA = away + (Math.random() - 0.5) * Math.PI * 1.6;
         const d = document.createElement('div');
