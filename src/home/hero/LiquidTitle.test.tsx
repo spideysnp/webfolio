@@ -25,6 +25,16 @@ const mount = (path = '/') =>
 const svg = () => document.querySelector('.h-title svg') as SVGSVGElement;
 const hole = () => Number(svg().querySelector('circle')!.getAttribute('r'));
 const fill = () => svg().querySelector('[data-chrome]') as SVGElement;
+const img = () => [fill().getAttribute('x'), fill().getAttribute('y')];
+const rect = (left: number, top: number) => ({ left, top, width: 1000, height: 260, right: left + 1000, bottom: top + 260, x: left, y: top, toJSON() {} }) as DOMRect;
+/** A 2D context where any method is a no-op and gradients take colour stops. */
+const fakeContext = () => {
+  const ctx = new Proxy({} as Record<string, unknown>, {
+    get: (o, k: string) => (k in o ? o[k] : (o[k] = k.startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {})),
+    set: (o, k: string, v) => ((o[k] = v), true),
+  });
+  vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation((() => ctx) as never);
+};
 // the SVG spans 1000 × 260 px from (50, 100), so client (550, 230) is viewBox (500, 130)
 const over = (pointerType = 'mouse') => fireEvent.pointerMove(window, { clientX: 550, clientY: 230, pointerType });
 
@@ -37,7 +47,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (queue.push(cb), queue.length));
   vi.stubGlobal('cancelAnimationFrame', () => {});
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => null) as never);
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 50, top: 100, width: 1000, height: 260, right: 1050, bottom: 360, x: 50, y: 100, toJSON() {} } as DOMRect);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(50, 100));
   vi.spyOn(layout, 'inView').mockReturnValue(true);
 });
 afterEach(() => {
@@ -81,7 +91,6 @@ it('the gap closes when the pointer is more than R outside the title', () => {
 it('calm: no gap opens and the reflection stays still', () => {
   setCalm(true);
   mount();
-  const img = () => [fill().getAttribute('x'), fill().getAttribute('y')];
   const before = img();
   over();
   frames(30);
@@ -89,12 +98,58 @@ it('calm: no gap opens and the reflection stays still', () => {
   expect(img()).toEqual(before);
 });
 
-it('a still title does not rewrite the SVG every frame', () => {
+it('an idle title makes no SVG writes and no layout reads for seconds', () => {
   mount();
-  frames(3);
-  const spy = vi.spyOn(Element.prototype, 'setAttribute');
-  frames(20, 100);
-  expect(spy.mock.calls.length).toBeLessThanOrEqual(5);
+  const writes = vi.spyOn(Element.prototype, 'setAttribute');
+  const reads = vi.mocked(Element.prototype.getBoundingClientRect);
+  reads.mockClear();
+  frames(360); // ~6 s of frames with no pointer
+  expect(writes).not.toHaveBeenCalled();
+  expect(reads).not.toHaveBeenCalled();
+});
+
+it('the reflection slides while the pointer is near the title', () => {
+  mount();
+  const rest = img();
+  fireEvent.pointerMove(window, { clientX: 1040, clientY: 340, pointerType: 'mouse' }); // near the bottom-right corner
+  frames(30);
+  expect(img()).not.toEqual(rest);
+  expect(Number(fill().getAttribute('x'))).toBeGreaterThan(Number(rest[0]));
+});
+
+it('a pointer far from the title leaves the reflection still', () => {
+  mount();
+  const rest = img();
+  fireEvent.pointerMove(window, { clientX: 550, clientY: 100 + 260 + 200, pointerType: 'mouse' });
+  frames(60);
+  expect(img()).toEqual(rest);
+});
+
+it('when the pointer leaves, the reflection eases back to rest and then stops writing', () => {
+  mount();
+  const rest = img();
+  over();
+  frames(60);
+  fireEvent.pointerMove(window, { clientX: 550, clientY: 100 + 260 + 200, pointerType: 'mouse' });
+  frames(240, 2000);
+  expect(img()).toEqual(rest);
+  expect(hole()).toBe(0);
+  const writes = vi.spyOn(Element.prototype, 'setAttribute');
+  frames(240, 8000);
+  expect(writes).not.toHaveBeenCalled();
+});
+
+it('the gap follows the title as it moves without a resize (the bob)', () => {
+  mount();
+  over();
+  frames(30);
+  expect(Number(svg().querySelector('circle')!.getAttribute('cx'))).toBeCloseTo(500, 0);
+  // the title bobs/re-wraps 100 px right and 12 px down: no resize or layout change fires
+  vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue(rect(150, 112));
+  frames(60, 600);
+  const circle = svg().querySelector('circle')!;
+  expect(Number(circle.getAttribute('cx'))).toBeCloseTo(400, 0);
+  expect(Number(circle.getAttribute('cy'))).toBeCloseTo(118, 0);
 });
 
 it('does no work while pageHidden() or out of view', () => {
@@ -122,11 +177,7 @@ describe('bakeChrome', () => {
   });
 
   it('paints once and returns a cached object URL', () => {
-    const ctx = new Proxy({} as Record<string, unknown>, {
-      get: (o, k: string) => (k in o ? o[k] : (o[k] = k.startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {})),
-      set: (o, k: string, v) => ((o[k] = v), true),
-    });
-    vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation((() => ctx) as never);
+    fakeContext();
     const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,eA==');
     URL.createObjectURL = vi.fn(() => 'blob:chrome');
     expect(bakeChrome()).toBe('blob:chrome');

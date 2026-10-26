@@ -4,8 +4,9 @@
  * and a crisp dark rim. A gooey filter makes them behave like gallium: the
  * pointer parts a round gap in the metal, and when it leaves the gap flows shut
  * and the letters reconnect. The reflection slides a little with the pointer.
- * One frame task writes SVG attributes only when a rounded value changes, so a
- * still title costs nothing. Calm: no gap, no slide, no bob.
+ * One frame task writes SVG attributes only when a rounded value changes, and the
+ * reflection only moves while the pointer is near the title or the gap is open, so
+ * an idle title costs nothing. Calm: no gap, no slide, no bob.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -43,10 +44,11 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
   }, [pathname]);
 
   useEffect(() => {
-    const svg = svgRef.current, circle = holeRef.current, fill = fillRef.current;
-    if (!svg || !circle || !fill) return;
+    const svg = svgRef.current, circle = holeRef.current;
+    if (!svg || !circle) return;
 
-    // the SVG's box in document coordinates, re-read only on resize or a layout change (late fonts)
+    // the SVG's box in document coordinates: re-read on resize or a layout change (late fonts), and
+    // every frame while a pointer is about (the bob and re-wraps move it without either event)
     let box = { left: 0, top: 0, w: 1 };
     const measure = () => {
       const rc = svg.getBoundingClientRect();
@@ -68,27 +70,37 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
     window.addEventListener('pointercancel', onLeave, { passive: true });
 
     let hole: Hole = { x: 0, y: 0, r: 0 };
-    let px = 0, py = 0; // the reflection's pointer position, gliding toward the pointer
+    // the reflection's pointer position and drift amount, gliding toward their targets; all 0 at rest
+    let px = 0, py = 0, lv = 0;
     const written = { cx: '0', cy: '0', r: '0', x: rq(IMG.x), y: rq(IMG.y) };
     const put = (el: Element, k: keyof typeof written, v: string) => {
       if (written[k] === v) return;
       written[k] = v;
       el.setAttribute(k, v);
     };
+    const glide = (v: number, to: number, g: number) => (Math.abs(to - v) < 1e-3 ? to : v + (to - v) * g);
+
+    const active = () => !pageHidden() && layout.inView('hero') && pathRef.current === '/';
+    const tracking = () => client !== null && !isCalm() && !document.documentElement.classList.contains('cur-off');
 
     const offFrame = addFrameTask({
+      read: () => {
+        if (active() && tracking()) measure();
+      },
       write: (t, dt) => {
-        if (pageHidden() || !layout.inView('hero') || pathRef.current !== '/') return;
+        if (!active()) return;
         const calm = isCalm();
         const k = VB_W / box.w; // px → viewBox units
         const R = HOLE_R * vscale(layout.vw || window.innerWidth, layout.vh || window.innerHeight); // px
         let target: { x: number; y: number } | null = null;
         let tx = 0, ty = 0;
-        if (client && !calm && !document.documentElement.classList.contains('cur-off')) {
+        if (client && tracking()) {
           const x = client.x - box.left, y = client.y + layout.sy - box.top, h = (VB_H / VB_W) * box.w;
-          tx = clamp((x / box.w) * 2 - 1, -1, 1);
-          ty = clamp((y / h) * 2 - 1, -1, 1);
-          if (x > -R && x < box.w + R && y > -R && y < h + R) target = { x: x * k, y: y * k };
+          if (x > -R && x < box.w + R && y > -R && y < h + R) {
+            target = { x: x * k, y: y * k };
+            tx = clamp((x / box.w) * 2 - 1, -1, 1);
+            ty = clamp((y / h) * 2 - 1, -1, 1);
+          }
         }
         if (calm) hole = { ...hole, r: 0 };
         else if (target || holeActive(hole)) {
@@ -100,10 +112,17 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
           put(circle, 'cy', r1(hole.y));
         }
 
-        const g = 1 - (1 - GLIDE) ** (dt / 16.7);
-        px = Math.abs(tx - px) < 1e-3 ? tx : px + (tx - px) * g;
-        py = Math.abs(ty - py) < 1e-3 ? ty : py + (ty - py) * g;
-        const { dx, dy } = reflectOffset(px, py, t, calm);
+        const fill = fillRef.current;
+        const live = target !== null || holeActive(hole);
+        if (calm) px = py = lv = 0;
+        else if (live || px || py || lv) {
+          const g = 1 - (1 - GLIDE) ** (dt / 16.7);
+          px = glide(px, tx, g);
+          py = glide(py, ty, g);
+          lv = glide(lv, live ? 1 : 0, g);
+        }
+        if (!fill) return;
+        const { dx, dy } = reflectOffset(px, py, lv, t, calm);
         put(fill, 'x', rq(IMG.x + dx * IMG.w));
         put(fill, 'y', rq(IMG.y + dy * IMG.h));
       },

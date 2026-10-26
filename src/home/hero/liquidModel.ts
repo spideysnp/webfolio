@@ -30,8 +30,12 @@ export function stepHole(h: Hole, target: { x: number; y: number } | null, R: nu
 
 export const holeActive = (h: Hole): boolean => h.r > 0;
 
-/** `px`/`py`: the pointer across the title, −1 to 1. Returns the slide as fractions of the reflection's box. */
-export function reflectOffset(px: number, py: number, t: number, calm: boolean): { dx: number; dy: number } {
+/**
+ * `px`/`py`: the pointer across the title, −1 to 1. `live`: 0 to 1, how much of the slow
+ * drift to add; it is 1 only while the pointer is near the title or the gap is open, so a
+ * title nobody is touching rests at { 0, 0 }. Returns the slide as fractions of the reflection's box.
+ */
+export function reflectOffset(px: number, py: number, live: number, t: number, calm: boolean): { dx: number; dy: number } {
   if (calm) return { dx: 0, dy: 0 };
-  return { dx: 0.03 * px + 0.01 * Math.sin(t / 4000), dy: 0.02 * py };
+  return { dx: 0.03 * px + 0.01 * live * Math.sin(t / 4000), dy: 0.02 * py };
 }

@@ -38,10 +38,17 @@ it('a closed hole opens where the pointer is rather than sliding over', () => {
 });
 
 it('reflection slides with the pointer, still in calm', () => {
-  expect(reflectOffset(1, -1, 0, false)).toEqual({ dx: 0.03, dy: -0.02 });
+  expect(reflectOffset(1, -1, 1, 0, false)).toEqual({ dx: 0.03, dy: -0.02 });
   const t = 4000 * (Math.PI / 2);
-  const o = reflectOffset(0, 0.5, t, false);
+  const o = reflectOffset(0, 0.5, 1, t, false);
   expect(o.dx).toBeCloseTo(0.01);
   expect(o.dy).toBeCloseTo(0.01);
-  expect(reflectOffset(1, 1, t, true)).toEqual({ dx: 0, dy: 0 });
+  expect(reflectOffset(1, 1, 1, t, true)).toEqual({ dx: 0, dy: 0 });
+});
+
+it('the drift scales with live and is gone at rest', () => {
+  const t = 4000 * (Math.PI / 2);
+  expect(reflectOffset(0, 0, 0.5, t, false).dx).toBeCloseTo(0.005);
+  // nobody near the title: no drift at any time, so nothing to rewrite
+  for (const tt of [0, 1234, t, 99999]) expect(reflectOffset(0, 0, 0, tt, false)).toEqual({ dx: 0, dy: 0 });
 });
