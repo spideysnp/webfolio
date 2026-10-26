@@ -70,6 +70,8 @@ Read this first in a new chat. It records where the work stands as of **round 44
   reflecting a baked Bliss-like sky/hill under a faint grid, specular sheen, dark rim); the pointer parts a round gooey gap that
   flows shut when it leaves, the reflection slides a little with the pointer, and it bobs (`floaty`). Subtitle centred under it.
   The title fades as it nears the top (`clamp((top − sy − 70) / (vh × 0.22), 0, 1)`). Calm: no gap, slide or bob.
+  Idle (no pointer within the gap radius of the title, gap shut) the SVG is never rewritten, so its filters cost nothing; the
+  reflection and its slow drift only move while the pointer is near. The chrome image is baked after first paint (gradient first).
 - **About** (pinned, 640vh; canvas `#aboutCv`, `drawAbout`): scroll-scrubbed build-up after justus-john.com's KI section, in Aero
   style: glass prompt types "What can Cirilo build with my data?" (autocomplete ghost + Tab accept) → token chips with ids →
   embedding grid → one column per token → self-attention arcs → feed-forward net (layer 01–12/12) → autoregressive: for each of
