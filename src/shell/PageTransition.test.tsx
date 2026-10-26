@@ -7,6 +7,8 @@ import { sfxPlay } from '../engine/sfx';
 import { getShell, setShell } from './shellState';
 import { paintFlood } from './wipe';
 
+// the fake 2D context below is only for the flood; the hero title's CPU renderer needs a real one
+vi.mock('../home/hero/metalCPU', () => ({ createMetalCPU: () => null }));
 vi.mock('../engine/sfx', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../engine/sfx')>()),
   sfxPlay: vi.fn(),

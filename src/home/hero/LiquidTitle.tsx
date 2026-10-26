@@ -4,7 +4,8 @@
  * flows shut and the letters reconnect, like gallium. The reflection tilts a little
  * with the pointer. One frame task draws only while the gap or the tilt is moving,
  * so an idle title costs nothing. Calm: no gap, no tilt, no bob.
- * Without WebGL2 the title is plain text with a metallic gradient.
+ * Without WebGL2 metalCPU draws the same look on a 2D canvas; with no canvas at all
+ * the title is plain text with a metallic gradient.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -14,6 +15,7 @@ import { layout } from '../../engine/layout';
 import { clamp, vscale } from '../../engine/math';
 import { pageHidden } from '../../shell/shellState';
 import { HOLE_R, holeActive, stepHole, type Hole } from './liquidModel';
+import { createMetalCPU } from './metalCPU';
 import { createMetal, type MetalRenderer } from './metalGL';
 
 /** The title box's shape (width : height), as the old SVG's viewBox. */
@@ -37,7 +39,8 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
     const cv = cvRef.current;
     if (!cv) return;
     const font = displayFont();
-    const metal: MetalRenderer | null = createMetal(cv, name, font);
+    // the GPU when it's there; where WebGL2 is switched off, the same look drawn on the CPU
+    const metal: MetalRenderer | null = createMetal(cv, name, font) ?? createMetalCPU(cv, name, font);
     if (!metal) {
       setGl(false);
       return;

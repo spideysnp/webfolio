@@ -4,9 +4,11 @@ import { setCalm } from '../../engine/calm';
 import { layout } from '../../engine/layout';
 import { setShell } from '../../shell/shellState';
 import LiquidTitle from './LiquidTitle';
+import { createMetalCPU } from './metalCPU';
 import { createMetal, type MetalFrame } from './metalGL';
 
 vi.mock('./metalGL', () => ({ createMetal: vi.fn() }));
+vi.mock('./metalCPU', () => ({ createMetalCPU: vi.fn(() => null) }));
 
 let queue: FrameRequestCallback[] = [];
 const frame = (t: number) =>
@@ -66,7 +68,16 @@ it('renders an h1 named CIRILO with the metal canvas hidden from screen readers,
   expect(resizes[0]).toEqual([1000, 260]);
 });
 
-it('without WebGL2 the name shows as plain text', () => {
+it('without WebGL2 the CPU renderer draws the same title', () => {
+  vi.mocked(createMetal).mockReturnValue(null);
+  vi.mocked(createMetalCPU).mockImplementationOnce(metal);
+  mount();
+  expect(document.querySelector('.h-title canvas')).not.toBeNull();
+  frames(3);
+  expect(draws).toHaveLength(1);
+});
+
+it('with no canvas at all the name shows as plain text', () => {
   vi.mocked(createMetal).mockReturnValue(null);
   mount();
   expect(document.querySelector('.h-title canvas')).toBeNull();

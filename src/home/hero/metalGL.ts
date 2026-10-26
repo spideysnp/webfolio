@@ -5,8 +5,9 @@
  * metal with rounded, gooey edges that flow back together as the gap shrinks.
  * The same field gives each stroke a round, tube-like profile whose normals act
  * as a mirror (polished silver chrome, after the owner's chrome-spheres reference):
- * a pale cloudy sky, a bright horizon, warm grey ground, and sharp white highlights. Drawing happens only when asked, so an
- * idle title costs nothing.
+ * a pale cloudy sky, a bright horizon, warm grey ground, and sharp white highlights.
+ * Drawing happens only when asked, so an idle title costs nothing. Where WebGL2 is
+ * off, metalCPU draws the same look on a 2D canvas (see createTitleRenderer).
  */
 
 export type MetalFrame = {
@@ -110,7 +111,7 @@ void main() {
 
   if (a <= 0.0) { o = vec4(vec3(0.05, 0.08, 0.14) * sh, sh); return; }
 
-  // central differences over a few pixels: the field is 8-bit, so a 1 px step would show its banding
+  // central differences over a few pixels: smoother normals than a 1 px step
   float e = 3.0;
   float hx = H(px + vec2(e, 0.0)) - H(px - vec2(e, 0.0));
   float hy = H(px + vec2(0.0, e)) - H(px - vec2(0.0, e));
@@ -184,11 +185,11 @@ export function blurField(src: Float32Array, W: number, H: number, sigma: number
 }
 
 /**
- * The letters as a float field (y-up rows, two channels per texel): r = the outline, lightly
+ * The letters as a float field (y-up rows unless `yUp` is false, two channels per texel): r = the outline, lightly
  * blurred; g = a wide blur for the tube profile. Floats, not 8-bit: the wide blur changes
  * so little per pixel that 8-bit steps showed as ripples in the reflections.
  */
-function bakeField(name: string, font: string, W: number, H: number): Float32Array | null {
+export function bakeField(name: string, font: string, W: number, H: number, yUp = true): Float32Array | null {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -213,7 +214,7 @@ function bakeField(name: string, font: string, W: number, H: number): Float32Arr
   const tube = blurField(mask, W, H, Math.max(1, W * TUBE_BLUR));
   const out = new Float32Array(W * H * 2);
   for (let y = 0; y < H; y++) {
-    const from = y * W, to = (H - 1 - y) * W;
+    const from = y * W, to = (yUp ? H - 1 - y : y) * W;
     for (let i = 0; i < W; i++) {
       out[(to + i) * 2] = edge[from + i];
       out[(to + i) * 2 + 1] = tube[from + i];

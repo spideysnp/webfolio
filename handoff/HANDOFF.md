@@ -75,8 +75,10 @@ Read this first in a new chat. It records where the work stands as of **round 44
   white highlights (pow 140 / 24 / 6), a contrast curve, sides a little darker as they turn away, thin dark edge line. No grid, not see-through (the earlier SVG version read as glass with a grid
   and lagged on hover). The pointer subtracts a round field with a slightly rippling edge from both channels, so the metal
   parts with rounded chrome walls and flows back together as the gap shrinks; the view tilts a little toward the pointer; the
-  title bobs (`floaty`). It only draws while the gap or tilt moves (~1 ms per draw); idle it never draws. Without WebGL2 the
-  name is plain text with a chrome gradient. Subtitle centred under it. The title fades as it nears the top
+  title bobs (`floaty`). It only draws while the gap or tilt moves (~1 ms per draw); idle it never draws. Where WebGL is
+  switched off (the owner's Firefox has `webgl.disabled`), `metalCPU.ts` draws the same look on a 2D canvas at 1×: one
+  full shade after each bake (~45 ms), then only the box around the gap per frame (~3.5 ms); no tilt. With no canvas at all
+  the name is plain text with a chrome gradient. Subtitle centred under it. The title fades as it nears the top
   (`clamp((top − sy − 70) / (vh × 0.22), 0, 1)`). Calm: no gap, tilt or bob. Tuning: `env()` in `metalGL.ts`.
 - **About** (pinned, 640vh; canvas `#aboutCv`, `drawAbout`): scroll-scrubbed build-up after justus-john.com's KI section, in Aero
   style: glass prompt types "What can Cirilo build with my data?" (autocomplete ghost + Tab accept) → token chips with ids →
