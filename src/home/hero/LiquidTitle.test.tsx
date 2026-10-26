@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { setCalm } from '../../engine/calm';
 import { layout } from '../../engine/layout';
 import { setShell } from '../../shell/shellState';
-import { __resetForTests as resetChrome, bakeChrome } from './chrome';
+import { __resetForTests as resetChrome, bakeChrome, chromeUrl } from './chrome';
 import LiquidTitle from './LiquidTitle';
 
 let queue: FrameRequestCallback[] = [];
@@ -171,17 +171,35 @@ it('does no work off the home page', () => {
   expect(hole()).toBe(0);
 });
 
+it('renders the gradient first, then swaps in the baked reflection', async () => {
+  fakeContext();
+  const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(((cb: BlobCallback) => cb(new Blob(['x']))) as never);
+  URL.createObjectURL = vi.fn(() => 'blob:chrome');
+  mount();
+  expect(toBlob).toHaveBeenCalledTimes(1);
+  await act(async () => {});
+  expect(fill().tagName).toBe('image');
+  expect(fill().getAttribute('href')).toBe('blob:chrome');
+  // the frame task drives the new element
+  over();
+  frames(30);
+  expect(Number(fill().getAttribute('x'))).not.toBe(-50);
+});
+
 describe('bakeChrome', () => {
-  it('returns an empty string without canvas', () => {
-    expect(bakeChrome()).toBe('');
+  it('resolves to an empty string without canvas', async () => {
+    await expect(bakeChrome()).resolves.toBe('');
+    expect(chromeUrl()).toBe('');
   });
 
-  it('paints once and returns a cached object URL', () => {
+  it('paints and encodes once, then shares the cached object URL', async () => {
     fakeContext();
-    const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,eA==');
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(((cb: BlobCallback) => cb(new Blob(['x']))) as never);
     URL.createObjectURL = vi.fn(() => 'blob:chrome');
-    expect(bakeChrome()).toBe('blob:chrome');
-    expect(bakeChrome()).toBe('blob:chrome');
-    expect(toDataURL).toHaveBeenCalledTimes(1);
+    expect(chromeUrl()).toBe('');
+    await expect(bakeChrome()).resolves.toBe('blob:chrome');
+    await expect(bakeChrome()).resolves.toBe('blob:chrome');
+    expect(chromeUrl()).toBe('blob:chrome');
+    expect(toBlob).toHaveBeenCalledTimes(1);
   });
 });

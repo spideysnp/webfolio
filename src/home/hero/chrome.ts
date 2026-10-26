@@ -1,7 +1,7 @@
 /**
- * The chrome title's reflection, painted once per page load: a Bliss-like
- * world (blue sky with soft clouds over a green hill) under a faint dark
- * wireframe grid, like the chrome spheres in metallic-render.jpg.
+ * The chrome title's reflection, painted once per page load after the title's
+ * first render: a Bliss-like world (blue sky with soft clouds over a green hill)
+ * under a faint dark wireframe grid, like the chrome spheres in metallic-render.jpg.
  */
 const W = 1024;
 const H = 512;
@@ -11,21 +11,27 @@ const HORIZON = 0.52;
 export const SKY_STOPS = [[0, '#2a64cf'], [0.35, '#6fa9ee'], [HORIZON, '#d6ebff']] as const;
 export const HILL_STOPS = [[HORIZON, '#a6d84a'], [0.7, '#5aa524'], [1, '#2d6a12']] as const;
 
-let cached: string | undefined;
+let url = '';
+let baking: Promise<string> | undefined;
 
-/** An object URL of the baked image, or '' without canvas 2D (jsdom). Cached after the first call. */
-export function bakeChrome(): string {
-  if (cached !== undefined) return cached;
-  cached = paint();
-  return cached;
+/** The baked image's object URL once a bake has finished, else ''. Synchronous, for a first render. */
+export const chromeUrl = (): string => url;
+
+/**
+ * Paints the image and encodes it off the main thread with `toBlob`, resolving to an object URL,
+ * or '' without canvas 2D / `toBlob` (jsdom). Baked once: later calls share the first bake.
+ */
+export function bakeChrome(): Promise<string> {
+  baking ??= paint().then((u) => (url = u));
+  return baking;
 }
 
-function paint(): string {
+function paint(): Promise<string> {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
-  if (!g || typeof c.toDataURL !== 'function' || typeof URL.createObjectURL !== 'function') return '';
+  if (!g || typeof c.toBlob !== 'function' || typeof URL.createObjectURL !== 'function') return Promise.resolve('');
   const hy = H * HORIZON;
   // sky
   const sky = g.createLinearGradient(0, 0, 0, hy);
@@ -84,21 +90,11 @@ function paint(): string {
     g.lineTo(W, y);
   }
   g.stroke();
-  return toObjectURL(c.toDataURL('image/png'));
-}
-
-/** A data URL as a blob object URL, so the page holds a short href instead of a long string. */
-function toObjectURL(data: string | null): string {
-  if (typeof data !== 'string') return ''; // jsdom's toDataURL gives null
-  const [head, b64] = data.split(',');
-  if (!b64) return '';
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return URL.createObjectURL(new Blob([bytes], { type: head.slice(5).split(';')[0] }));
+  return new Promise((resolve) => c.toBlob((bl) => resolve(bl ? URL.createObjectURL(bl) : ''), 'image/png'));
 }
 
 /** Test hook: forget the baked image. */
 export function __resetForTests(): void {
-  cached = undefined;
+  url = '';
+  baking = undefined;
 }

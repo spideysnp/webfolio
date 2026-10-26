@@ -15,7 +15,7 @@ import { addFrameTask } from '../../engine/loop';
 import { layout } from '../../engine/layout';
 import { clamp, vscale } from '../../engine/math';
 import { pageHidden } from '../../shell/shellState';
-import { bakeChrome, HILL_STOPS, SKY_STOPS } from './chrome';
+import { bakeChrome, chromeUrl, HILL_STOPS, SKY_STOPS } from './chrome';
 import { HOLE_R, holeActive, reflectOffset, stepHole, type Hole } from './liquidModel';
 
 const VB_W = 1000;
@@ -34,7 +34,8 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
   const svgRef = useRef<SVGSVGElement>(null);
   const holeRef = useRef<SVGCircleElement>(null);
   const fillRef = useRef<SVGImageElement & SVGRectElement>(null);
-  const [chrome] = useState(bakeChrome);
+  // the gradient fallback renders first; the baked reflection swaps in once it is encoded
+  const [chrome, setChrome] = useState(chromeUrl);
   const uid = useId().replace(/[^\w-]/g, '');
   const id = (s: string) => `lt-${s}-${uid}`;
   const { pathname } = useLocation();
@@ -42,6 +43,17 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
   useEffect(() => {
     pathRef.current = pathname;
   }, [pathname]);
+
+  useEffect(() => {
+    if (chrome) return;
+    let live = true;
+    void bakeChrome().then((u) => {
+      if (live && u) setChrome(u);
+    });
+    return () => {
+      live = false;
+    };
+  }, [chrome]);
 
   useEffect(() => {
     const svg = svgRef.current, circle = holeRef.current;
@@ -78,6 +90,8 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
       written[k] = v;
       el.setAttribute(k, v);
     };
+    // the fill swaps from the gradient <rect> to the baked <image>; the new one starts at rest
+    let fillEl: Element | null = fillRef.current;
     const glide = (v: number, to: number, g: number) => (Math.abs(to - v) < 1e-3 ? to : v + (to - v) * g);
 
     const active = () => !pageHidden() && layout.inView('hero') && pathRef.current === '/';
@@ -113,6 +127,11 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
         }
 
         const fill = fillRef.current;
+        if (fill !== fillEl) {
+          fillEl = fill;
+          written.x = rq(IMG.x);
+          written.y = rq(IMG.y);
+        }
         const live = target !== null || holeActive(hole);
         if (calm) px = py = lv = 0;
         else if (live || px || py || lv) {
