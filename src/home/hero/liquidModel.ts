@@ -11,7 +11,7 @@ export const HOLE_R = 34;
 const FRAME_MS = 16.7;
 const OPEN = 0.18;
 const FOLLOW = 0.25;
-const CLOSE = 0.12;
+const CLOSE = 0.22;
 const SNAP = 0.3;
 
 /** The fraction of the way covered in `dt` ms at `rate` per frame. */
@@ -90,9 +90,9 @@ export function stepDrops(
       d.vx += (d.hx - d.x) * 0.003 * k;
       d.vy += (d.hy - d.y) * 0.003 * k;
     } else {
-      // flowing back home
-      d.vx += (d.hx - d.x) * 0.05 * k;
-      d.vy += (d.hy - d.y) * 0.05 * k;
+      // flowing back home, quickly
+      d.vx += (d.hx - d.x) * 0.14 * k;
+      d.vy += (d.hy - d.y) * 0.14 * k;
     }
   }
   // while the pointer is there they keep a little apart from each other (not on the way home,
@@ -110,16 +110,17 @@ export function stepDrops(
       }
     }
   }
-  const damp = 0.88 ** k;
+  const damp = (pointer ? 0.88 : 0.74) ** k;
   for (const d of st.drops) {
     d.vx *= damp;
     d.vy *= damp;
     d.x += d.vx * k;
     d.y += d.vy * k;
   }
-  // the gap shut and nobody touching: they sink back into the letter as they arrive (fast once home)
-  if (!pointer && hole.r === 0) {
-    for (const d of st.drops) d.r *= (Math.hypot(d.x - d.hx, d.y - d.hy) < 3 ? 0.85 : 0.95) ** k;
-    st.drops = st.drops.filter((d) => d.r > 0.5);
+  // nobody touching: they shrink as they fly home, melting back into the metal they came from, and
+  // are all gone by the time the gap has shut, so the letters end up exactly as they were
+  if (!pointer) {
+    for (const d of st.drops) d.r *= 0.9 ** k;
+    st.drops = hole.r === 0 ? [] : st.drops.filter((d) => d.r > 0.5);
   }
 }

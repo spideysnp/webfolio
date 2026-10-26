@@ -77,7 +77,7 @@ vec2 Fv(vec2 px) {
   vec2 q = vec2(px.x, res.y - px.y) / res; // texture is stored y-up
   vec4 t = texture(field, q);
   float gp = gap(px);
-  // each droplet is a soft round blob of metal; blobs add up, so they melt together like liquid
+  // each droplet's outline is a soft round blob; blobs add up, so they melt together like liquid
   float dsum = 0.0;
   for (int i = 0; i < 16; i++) {
     if (i >= nDrops) break;
@@ -85,13 +85,28 @@ vec2 Fv(vec2 px) {
     float q2 = dot(d, d) / (drops[i].z * drops[i].z);
     if (q2 < 1.0) { float k = 1.0 - q2; dsum += k * k; }
   }
-  return vec2(t.r - gp + dsum, t.g - gp * 0.8 + dsum);
+  return vec2(t.r - gp + dsum, t.g - gp * 0.8);
 }
 float F(vec2 px) { return Fv(px).x; }
-// height of the metal: a round tube, a quarter circle rising from the edge to the crest
+// a smooth max, so a droplet meeting the letter (or another droplet) flows into it
+float smax(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return max(a, b) + h * h * k * 0.25;
+}
+// height of the metal: each stroke a round tube (a quarter circle from edge to crest) and each
+// droplet a true ball (a hemisphere, in the same units the normals are taken in), blended smoothly
 float H(vec2 px) {
   float d = clamp((Fv(px).y - 0.25) / 0.55, 0.0, 1.0);
-  return sqrt(1.0 - (1.0 - d) * (1.0 - d));
+  float h = sqrt(1.0 - (1.0 - d) * (1.0 - d));
+  float unit = 2.0 * 3.0 * res.x * 0.02; // 2e × s: a height step this big tilts the normal 45°
+  for (int i = 0; i < 16; i++) {
+    if (i >= nDrops) break;
+    float rv = drops[i].z * 0.54; // the visible radius (the blob crosses 0.5 there)
+    vec2 dd = px - drops[i].xy;
+    float b = rv * rv - dot(dd, dd);
+    if (b > 0.0) h = smax(h, 1.3 * sqrt(b) / unit, 0.06);
+  }
+  return h;
 }
 
 // the world the mirror reflects (after the chrome-spheres reference): r.y > 0 looks up.

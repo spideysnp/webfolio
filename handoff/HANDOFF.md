@@ -76,8 +76,10 @@ Read this first in a new chat. It records where the work stands as of **round 44
   and lagged on hover). The pointer subtracts
   a round field with a slightly rippling edge, and the metal it pushes aside buds off as chrome droplets (metaball blobs
   added to the same field, so they melt into each other and the letters): a ring of 4 every 0.45 R of travel over metal,
-  radius 0.22–0.4 R, pushed out to ~2.8 R from the pointer and kept a little apart; up to 16. When the pointer leaves they
-  flow back home and sink in as the gap shuts (`stepDrops` in `liquidModel.ts`). CIRILO itself is centred in the hero (the
+  radius 0.22–0.4 R, pushed out to ~2.8 R from the pointer and kept a little apart; up to 16. Each droplet is shaded as a
+  true ball (a hemisphere in the height used for normals, smooth-maxed into the letters), so it reads as a chrome bead.
+  When the pointer leaves they fly home fast (spring 0.14, damping 0.74) shrinking 10% a frame, the gap shuts at 0.22 a
+  frame, and when it is shut any droplet left is removed, so the letters are exactly as before (`stepDrops`). CIRILO itself is centred in the hero (the
   subtitle hangs below it); the view tilts a little toward the pointer; the
   title bobs (`floaty`). It only draws while the gap or tilt moves (~1 ms per draw); idle it never draws. Where WebGL is
   switched off (the owner's Firefox has `webgl.disabled`), `metalCPU.ts` draws the same look on a 2D canvas at 1×: one

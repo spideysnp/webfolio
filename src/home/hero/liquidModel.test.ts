@@ -16,9 +16,9 @@ it('the hole opens to R under the pointer and flows shut when it leaves', () => 
   expect({ x: h.x, y: h.y }).toEqual(at); // x/y stay put while it closes
 });
 
-it('opens at 0.18 and closes at 0.12 per 16.7 ms, snapping below 0.3', () => {
+it('opens at 0.18 and closes at 0.22 per 16.7 ms, snapping below 0.3', () => {
   expect(stepHole({ x: 0, y: 0, r: 10 }, { x: 0, y: 0 }, 20, F).r).toBeCloseTo(10 + 10 * 0.18);
-  expect(stepHole({ x: 0, y: 0, r: 10 }, null, 20, F).r).toBeCloseTo(10 * 0.88);
+  expect(stepHole({ x: 0, y: 0, r: 10 }, null, 20, F).r).toBeCloseTo(10 * 0.78);
   expect(stepHole({ x: 0, y: 0, r: 0.33 }, null, 20, F).r).toBe(0);
   // two 16.7 ms steps equal one 33.3 ms step
   const two = stepHole(stepHole({ x: 0, y: 0, r: 10 }, null, 20, F), null, 20, F).r;

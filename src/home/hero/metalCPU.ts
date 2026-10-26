@@ -39,7 +39,7 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
       if (q2 < 1) sum += (1 - q2) * (1 - q2);
     }
     const gp = gap(x, y);
-    return sum - (ch === 0 ? gp : gp * 0.8);
+    return ch === 0 ? sum - gp : -gp * 0.8;
   };
   const deltaAt = (x: number, y: number, ch: 0 | 1) => {
     const cx = Math.round(x) - gx0, cy = Math.round(y) - gy0;
@@ -68,7 +68,7 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
         }
         const gp = gap(px, py);
         gb[i] = sum - gp;
-        gb[i + 1] = sum - gp * 0.8;
+        gb[i + 1] = -gp * 0.8;
       }
     }
   };
@@ -83,9 +83,20 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
     const cx = Math.min(W - 1, Math.max(0, Math.round(x))), cy = Math.min(H - 1, Math.max(0, Math.round(y)));
     return field![(cy * W + cx) * 2 + ch] + (live() ? deltaAt(x, y, ch) : 0);
   };
+  const smax = (a: number, b: number, k: number) => {
+    const h = Math.max(k - Math.abs(a - b), 0) / k;
+    return Math.max(a, b) + h * h * k * 0.25;
+  };
+  /** Each stroke a round tube, each droplet a true ball, blended smoothly (as metalGL's H). */
   const height = (x: number, y: number) => {
     const d = Math.min(1, Math.max(0, (fv(x, y, 1) - 0.25) / 0.55));
-    return Math.sqrt(1 - (1 - d) * (1 - d));
+    let h = Math.sqrt(1 - (1 - d) * (1 - d));
+    const unit = 2 * 2 * W * 0.02;
+    for (const dr of drops) {
+      const rv = dr.reach * 0.54, b = rv * rv - (x - dr.x) ** 2 - (y - dr.y) ** 2;
+      if (b > 0) h = smax(h, (1.3 * Math.sqrt(b)) / unit, 0.06);
+    }
+    return h;
   };
 
   const env = (rx: number, ry: number, out: number[]) => {
