@@ -224,7 +224,7 @@ describe('HUD widgets', () => {
     expect(h()).not.toEqual(before);
   });
 
-  it('globe: a canvas that tolerates no context, then draws every point at t=1', () => {
+  it('globe: a canvas that tolerates no context, then draws the settled sphere at t=1', () => {
     const { container } = render(<Globe />);
     const root = container.firstElementChild as HTMLElement;
     expect(root.getAttribute('data-widget')).toBe('globe');
@@ -236,10 +236,20 @@ describe('HUD widgets', () => {
     render(<Globe ref={ref} t={0} />);
     expect(draws).toBe(0);
     act(() => ref.current!.setT(1));
-    expect(draws).toBeGreaterThanOrEqual(1400);
+    // every land point and front sea point, plus body and gloss; settled sea points behind are culled
+    expect(draws).toBeGreaterThan(800);
+    expect(draws).toBeLessThan(1400);
+    const full = draws;
     draws = 0;
     act(() => ref.current!.idle(1000));
-    expect(draws).toBeGreaterThanOrEqual(1400);
+    expect(draws).toBeGreaterThan(800);
+    expect(Math.abs(draws - full)).toBeLessThan(100);
+    // idle only repaints when the turn reaches its next step
+    draws = 0;
+    act(() => ref.current!.idle(1016));
+    expect(draws).toBe(0);
+    act(() => ref.current!.idle(1200));
+    expect(draws).toBeGreaterThan(800);
     draws = 0;
     setCalm(true);
     act(() => ref.current!.idle(2000));
@@ -263,6 +273,21 @@ describe('HUD widgets', () => {
     draws = 0;
     act(() => ref.current!.idle(1000));
     expect(draws).toBe(500);
+    // the twinkle moves in steps: frames in between paint nothing
+    draws = 0;
+    act(() => ref.current!.idle(1050));
+    expect(draws).toBe(0);
+    act(() => ref.current!.idle(1100));
+    expect(draws).toBe(500);
+  });
+
+  it.each(CASES)('%s at t=0 hides its zero-length strokes (a round cap would paint a dot)', (_name, el) => {
+    const { container } = render(el(0));
+    const zero = q(container, '[pathLength][stroke-dasharray="0 2"]');
+    zero.forEach((p) => expect(p.getAttribute('visibility')).toBe('hidden'));
+    expect(zero.length > 0).toBe(q(container, '[pathLength]').length > 0);
+    const { container: c1 } = render(el(1));
+    q(c1, '[pathLength][stroke-dasharray="1 2"]').forEach((p) => expect(p.getAttribute('visibility')).toBe('visible'));
   });
 });
 

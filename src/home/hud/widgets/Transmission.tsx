@@ -55,7 +55,7 @@ export function Transmission({ a, b, t, ref }: WidgetProps & { a: readonly numbe
 
   return (
     <div className="hud-widget hw-trans" data-widget="transmission" aria-hidden="true">
-      <svg ref={root} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" focusable="false">
+      <svg ref={root} viewBox={`0 0 ${W} ${H}`} focusable="false">
         <defs>
           {[
             ['#bfe9ff', '#2a8fe6'],
@@ -69,7 +69,7 @@ export function Transmission({ a, b, t, ref }: WidgetProps & { a: readonly numbe
           ))}
         </defs>
         {stacks.map((s) => (
-          <line key={s.cx} x1={s.cx} x2={s.cx} y1="0" y2={H} stroke="#2a8fe6" strokeOpacity="0.4" strokeDasharray="1 2" vectorEffect="non-scaling-stroke" />
+          <line key={s.cx} x1={s.cx} x2={s.cx} y1="0" y2={H} stroke="#2a8fe6" strokeOpacity="0.4" strokeWidth="0.6" strokeDasharray="1 2" />
         ))}
         {stacks.map((s) =>
           s.values.map((_, j) => (

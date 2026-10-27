@@ -7,6 +7,8 @@ import { scatterPoints, stage } from './widgetModel';
 const POINTS = 500;
 const SEED = 9;
 const FALLBACK = [120, 160] as const;
+/** the twinkle moves in steps of this many ms (10 repaints a second); idle frames in between do nothing */
+const TWINKLE_STEP = 100;
 
 const aqua = () =>
   sprite('hud-dot-aqua', 16, (g, s) => {
@@ -54,7 +56,9 @@ export function Scatter({ t, ref }: WidgetProps) {
       redraw();
     },
     (ms) => {
-      st.current.ms = ms;
+      const step = Math.floor(ms / TWINKLE_STEP) * TWINKLE_STEP;
+      if (step === st.current.ms) return;
+      st.current.ms = step;
       redraw();
     },
   );

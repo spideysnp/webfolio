@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { n2, setAttr, useWidget, type WidgetProps } from './handle';
+import { setAttr, setDash, useWidget, type WidgetProps } from './handle';
 import { arcD, clamp01, ease, stage, AQUA, LIME, SKY } from './widgetModel';
 
 const COLOURS = [AQUA, LIME, SKY];
@@ -17,8 +17,8 @@ export function Dial({ values, t, ref }: WidgetProps & { values: readonly number
     const el = root.current;
     if (!el) return;
     el.querySelectorAll('[data-ring]').forEach((g, i) => {
-      const k = `${n2(ease(stage(v, i * 0.08, i * 0.08 + 0.6)))} 2`;
-      g.querySelectorAll('[data-arc], [data-arc-hi]').forEach((p) => setAttr(p, 'stroke-dasharray', k));
+      const k = ease(stage(v, i * 0.08, i * 0.08 + 0.6));
+      g.querySelectorAll('[data-arc], [data-arc-hi]').forEach((p) => setDash(p, k));
     });
   };
 

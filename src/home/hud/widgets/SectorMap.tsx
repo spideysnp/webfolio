@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { n2, setAttr, useSvgId, useWidget, type WidgetProps } from './handle';
+import { n2, setAttr, setDash, useSvgId, useWidget, type WidgetProps } from './handle';
 import { arcD, ease, stage, LAND_MASK, MASK_COLS, AQUA, LIME, SKY } from './widgetModel';
 
 /** the map shows the mask down to 60°S (no Antarctica, like the reference's thumbnail) */
@@ -26,8 +26,8 @@ export function SectorMap({ t, ref }: WidgetProps) {
     if (!el) return;
     setAttr(el.querySelector('[data-map]'), 'opacity', n2(ease(stage(v, 0, 0.5))));
     setAttr(el.querySelector('[data-reveal]'), 'width', n2(152 * ease(stage(v, 0, 0.6))));
-    const ring = `${n2(ease(stage(v, 0.35, 0.85)))} 2`;
-    el.querySelectorAll('[data-radar], [data-radar-hi]').forEach((p) => setAttr(p, 'stroke-dasharray', ring));
+    const ring = ease(stage(v, 0.35, 0.85));
+    el.querySelectorAll('[data-radar], [data-radar-hi]').forEach((p) => setDash(p, ring));
     setAttr(el.querySelector('[data-sweep]'), 'opacity', n2(ease(stage(v, 0.75, 1))));
   };
 

@@ -8,6 +8,8 @@ const POINTS = 1400;
 const SEED = 51;
 /** radians per ms the globe turns while idle (a turn in about 80 s) */
 const TURN = 0.000078;
+/** idle turns in steps of this (≈ 0.6 px at the rim, ~16 repaints a second) and skips frames in between */
+const ROT_STEP = 0.005;
 const FALLBACK = [320, 260] as const;
 
 /** A soft round dot, painted once: white core into `colour`, fading out. */
@@ -98,6 +100,8 @@ export function Globe({ t, ref }: WidgetProps) {
       const py = cy + (s.y + (-p.y - s.y) * k) * R;
       // behind the sphere: dim; in front: brighter and larger towards the viewer
       const front = z >= 0;
+      // settled sea points behind the sphere are culled; land behind stays as a faint ghost
+      if (k === 1 && !front && !p.land) return;
       const depthA = front ? (p.land ? 0.75 + 0.25 * z : 0.35 + 0.35 * z) : p.land ? 0.25 : 0.12;
       g.globalAlpha = appear * (1 - k + k * depthA);
       const size = (p.land ? 5 : 3) * (front ? 0.75 + 0.35 * z : 0.6) * (1 + (1 - k) * 0.4);
@@ -136,7 +140,9 @@ export function Globe({ t, ref }: WidgetProps) {
       redraw();
     },
     (ms) => {
-      st.current.rot = ms * TURN;
+      const rot = Math.floor((ms * TURN) / ROT_STEP) * ROT_STEP;
+      if (rot === st.current.rot) return;
+      st.current.rot = rot;
       redraw();
     },
   );

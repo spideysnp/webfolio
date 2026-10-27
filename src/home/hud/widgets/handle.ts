@@ -54,6 +54,16 @@ export function setAttr(el: Element | null | undefined, name: string, value: str
   if (el && el.getAttribute(name) !== value) el.setAttribute(name, value);
 }
 
+/**
+ * Reveal a `pathLength={1}` stroke to fraction k: dasharray "k 2". At k = 0 the stroke is hidden,
+ * since a zero-length dash with a round cap still paints a dot.
+ */
+export function setDash(el: Element | null | undefined, k: number): void {
+  const len = n2(k);
+  setAttr(el, 'stroke-dasharray', `${len} 2`);
+  setAttr(el, 'visibility', len === '0' ? 'hidden' : 'visible');
+}
+
 /** A per-instance prefix for SVG gradient ids (safe inside url(#…)). */
 export function useSvgId(): string {
   return `hw${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;

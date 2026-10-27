@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { setAttr, useSvgId, useWidget, n2, type WidgetProps } from './handle';
+import { n2, setAttr, setDash, useSvgId, useWidget, type WidgetProps } from './handle';
 import { arcD, ease, ringArcs, rng, stage, AQUA, LIME, SKY } from './widgetModel';
 
 const RINGS = 7;
@@ -42,15 +42,15 @@ export function RingCore({ t, ref }: WidgetProps) {
     setAttr(el.querySelector('[data-rings]'), 'transform', `scale(${n2(0.6 + 0.4 * grow)})`);
     setAttr(el.querySelector('[data-rings]'), 'opacity', n2(ease(stage(v, 0.05, 0.35))));
     el.querySelectorAll('[data-ring]').forEach((g, i) => {
-      const k = n2(ease(stage(v, 0.1 + i * 0.05, 0.6 + i * 0.05)));
-      g.querySelectorAll('[data-arc], [data-hilite], [data-glow]').forEach((p) => setAttr(p, 'stroke-dasharray', `${k} 2`));
+      const k = ease(stage(v, 0.1 + i * 0.05, 0.6 + i * 0.05));
+      g.querySelectorAll('[data-arc], [data-hilite], [data-glow]').forEach((p) => setDash(p, k));
     });
     const sp = stage(v, 0, 0.15) * (1 - 0.55 * ease(stage(v, 0.3, 0.85)));
     setAttr(el.querySelector('[data-speckles]'), 'opacity', n2(sp));
     setAttr(el.querySelector('[data-speckles]'), 'transform', `scale(${n2(1.25 - 0.25 * ease(stage(v, 0, 0.7)))})`);
     setAttr(el.querySelector('[data-blocks]'), 'opacity', n2(ease(stage(v, 0.55, 0.85))));
-    const outer = `${n2(ease(stage(v, 0.3, 0.9)))} 2`;
-    el.querySelectorAll('[data-outer]').forEach((p) => setAttr(p, 'stroke-dasharray', outer));
+    const outer = ease(stage(v, 0.3, 0.9));
+    el.querySelectorAll('[data-outer]').forEach((p) => setDash(p, outer));
     const b = ease(stage(v, 0.45, 0.85));
     setAttr(el.querySelector('[data-bubble]'), 'opacity', n2(b));
     setAttr(el.querySelector('[data-bubble]'), 'transform', `scale(${n2(0.4 + 0.6 * b)})`);

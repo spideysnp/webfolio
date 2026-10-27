@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { n2, setAttr, useSvgId, useWidget, type WidgetProps } from './handle';
+import { n2, setAttr, setDash, useSvgId, useWidget, type WidgetProps } from './handle';
 import { arcD, ease, rng, stage, AQUA, LIME, SKY } from './widgetModel';
 
 const R = 32;
@@ -30,8 +30,8 @@ export function Scope({ t, ref }: WidgetProps) {
     const el = root.current;
     if (!el) return;
     setAttr(el.querySelector('[data-streaks]'), 'transform', `scale(1 ${n2(ease(stage(v, 0, 0.5)))})`);
-    const ring = `${n2(ease(stage(v, 0.2, 0.75)))} 2`;
-    el.querySelectorAll('[data-arc], [data-arc-hi]').forEach((p) => setAttr(p, 'stroke-dasharray', ring));
+    const ring = ease(stage(v, 0.2, 0.75));
+    el.querySelectorAll('[data-arc], [data-arc-hi]').forEach((p) => setDash(p, ring));
     setAttr(el.querySelector('[data-sweep]'), 'opacity', n2(ease(stage(v, 0.7, 1))));
   };
 

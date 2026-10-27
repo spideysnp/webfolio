@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { n2, setAttr, useSvgId, useWidget, type WidgetProps } from './handle';
+import { n2, setAttr, setDash, useSvgId, useWidget, type WidgetProps } from './handle';
 import { arcD, ease, networkLinks, stage, AQUA, LIME, SKY, type NetNode } from './widgetModel';
 
 const W = 320;
@@ -23,11 +23,11 @@ export function Network({ nodes, t, ref }: WidgetProps & { nodes: readonly NetNo
   const apply = (v: number) => {
     const el = root.current;
     if (!el) return;
-    const orbit = `${n2(ease(stage(v, 0, 0.55)))} 2`;
-    el.querySelectorAll('[data-orbit], [data-orbit-hi]').forEach((p) => setAttr(p, 'stroke-dasharray', orbit));
+    const orbit = ease(stage(v, 0, 0.55));
+    el.querySelectorAll('[data-orbit], [data-orbit-hi]').forEach((p) => setDash(p, orbit));
     el.querySelectorAll('[data-node]').forEach((g) => setAttr(g, 'opacity', n2(ease(stage(v, 0, 0.3)))));
-    const link = `${n2(ease(stage(v, 0.45, 0.85)))} 2`;
-    el.querySelectorAll('[data-link]').forEach((p) => setAttr(p, 'stroke-dasharray', link));
+    const link = ease(stage(v, 0.45, 0.85));
+    el.querySelectorAll('[data-link]').forEach((p) => setDash(p, link));
     setAttr(el.querySelector('[data-labels]'), 'opacity', n2(ease(stage(v, 0.65, 1))));
   };
 

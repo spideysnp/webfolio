@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { n2, setAttr, useSvgId, useWidget, type WidgetProps } from './handle';
+import { n2, setAttr, setDash, useSvgId, useWidget, type WidgetProps } from './handle';
 import { ease, pathD, stage, wavePath, LIME, SKY } from './widgetModel';
 
 const W = 100;
@@ -14,7 +14,7 @@ export function Sparkline({ values, t, ref }: WidgetProps & { values: readonly n
   const apply = (v: number) => {
     const el = root.current;
     if (!el) return;
-    setAttr(el.querySelector('[data-line]'), 'stroke-dasharray', `${n2(ease(stage(v, 0, 0.8)))} 2`);
+    setDash(el.querySelector('[data-line]'), ease(stage(v, 0, 0.8)));
     setAttr(el.querySelector('[data-area]'), 'opacity', n2(ease(stage(v, 0.4, 1))));
   };
 
