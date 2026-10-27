@@ -18,6 +18,34 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
+/** The gap's edge wobbles by at most this factor (1 + 0.06 + 0.04). */
+const WOB_MAX = 1.1;
+
+/**
+ * The gap's field at a pixel, for a gap at (hx, hy) of radius r at time t: metalGL's `gap()`,
+ * 1.25 × (1 − smoothstep(0.55, 1.35, |d| / (r · wob))) with wob = 1 + 0.06 sin(3a + 2.3t) + 0.04 sin(5a − 3.1t).
+ * This runs for every pixel of a moving area, so it takes no trig per pixel: sin(3a) and sin(5a) come
+ * from the direction's sine and cosine (multiple-angle formulas), and pixels beyond the widest
+ * wobble return 0 straight away.
+ */
+export function makeGap(hx: number, hy: number, r: number, t: number): (x: number, y: number) => number {
+  if (r <= 0) return () => 0;
+  const reach2 = (r * 1.35 * WOB_MAX) ** 2;
+  const cp = Math.cos(t * 2.3), sp = Math.sin(t * 2.3), cq = Math.cos(t * 3.1), sq = Math.sin(t * 3.1);
+  return (x, y) => {
+    const dx = x - hx, dy = y - hy, d2 = dx * dx + dy * dy;
+    if (d2 >= reach2) return 0;
+    const d = Math.sqrt(d2);
+    // the direction's sine and cosine (atan2(0, 0) is 0: straight right)
+    const s = d > 0 ? dy / d : 0, c = d > 0 ? dx / d : 1;
+    const s2 = s * s, c2 = c * c;
+    const sin3 = s * (3 - 4 * s2), cos3 = c * (4 * c2 - 3);
+    const sin5 = s * (16 * s2 * s2 - 20 * s2 + 5), cos5 = c * (16 * c2 * c2 - 20 * c2 + 5);
+    const wob = 1 + 0.06 * (sin3 * cp + cos3 * sp) + 0.04 * (sin5 * cq - cos5 * sq);
+    return 1.25 * (1 - sstep(0.55, 1.35, d / (r * wob)));
+  };
+}
+
 /** A renderer drawing on `canvas` with a 2D context, or null without one. */
 export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: string): MetalRenderer | null {
   const g = canvas.getContext('2d');
@@ -31,26 +59,24 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
   let hx = 0, hy = 0, hr = 0, ht = 0;
   let flow: Flow | null = null;
 
-  const gap = (x: number, y: number) => {
-    if (hr <= 0) return 0;
-    const dx = x - hx, dy = y - hy, a = Math.atan2(dy, dx);
-    const wob = 1 + 0.06 * Math.sin(a * 3 + ht * 2.3) + 0.04 * Math.sin(a * 5 - ht * 3.1);
-    return 1.25 * (1 - sstep(0.55, 1.35, Math.hypot(dx, dy) / (hr * wob)));
-  };
 
-  // per pixel over the box being shaded (and the margin its samples reach): where the metal
-  // came from (x, y) and what the gap takes out, each computed once
-  let pb: Float32Array = new Float32Array(0), px0 = 0, py0 = 0, pw = 0, ph = 0;
-  const fillPixels = (b: Box) => {
+  // over the box being shaded (and the margin its samples reach): where the metal came from and
+  // what the gap takes out, each computed once. At full resolution (q 1) per pixel, as the source
+  // position; for a coarse shade (q = its step) on a q-px grid, as the displacement, which fv
+  // interpolates: both fields are smooth, and a full-resolution grid cost more than the shade itself.
+  let pb: Float32Array = new Float32Array(0), px0 = 0, py0 = 0, pw = 0, ph = 0, pq = 1;
+  const fillPixels = (b: Box, q = 1) => {
+    const gap = makeGap(hx, hy, hr, ht);
     const m = 3;
     px0 = b.x0 - Math.ceil(W * 0.004) - m;
     py0 = b.y0 - Math.ceil(W * 0.012) - m;
-    pw = b.x1 + m - px0;
-    ph = b.y1 + m - py0;
+    pq = q;
+    pw = Math.ceil((b.x1 + m - px0) / q) + (q > 1 ? 1 : 0);
+    ph = Math.ceil((b.y1 + m - py0) / q) + (q > 1 ? 1 : 0);
     if (pb.length < pw * ph * 3) pb = new Float32Array(pw * ph * 3);
     for (let y = 0; y < ph; y++) {
       for (let x = 0; x < pw; x++) {
-        const i = (y * pw + x) * 3, px = px0 + x + 0.5, py = py0 + y + 0.5;
+        const i = (y * pw + x) * 3, px = px0 + x * q + 0.5, py = py0 + y * q + 0.5;
         let sx = px, sy = py;
         if (flow) {
           // the flow's displacement here, bilinear between grid points (inline: this runs per pixel)
@@ -60,8 +86,8 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
           sx -= (f.s[a] * (1 - tx) + f.s[b2] * tx) * (1 - ty) + (f.s[c] * (1 - tx) + f.s[d2] * tx) * ty;
           sy -= (f.s[a + 1] * (1 - tx) + f.s[b2 + 1] * tx) * (1 - ty) + (f.s[c + 1] * (1 - tx) + f.s[d2 + 1] * tx) * ty;
         }
-        pb[i] = sx;
-        pb[i + 1] = sy;
+        pb[i] = q > 1 ? sx - px : sx;
+        pb[i + 1] = q > 1 ? sy - py : sy;
         pb[i + 2] = gap(px, py);
       }
     }
@@ -75,8 +101,20 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
   };
   /** The field at a pixel with the flow and the gap applied. */
   const fv = (x: number, y: number, ch: 0 | 1) => {
-    const cx = Math.floor(x) - px0, cy = Math.floor(y) - py0;
     let sx = x, sy = y, gp = 0;
+    if (pq > 1) {
+      const gx = (x - 0.5 - px0) / pq, gy = (y - 0.5 - py0) / pq;
+      if (gx >= 0 && gy >= 0 && gx < pw - 1 && gy < ph - 1) {
+        const c0 = Math.floor(gx), r0 = Math.floor(gy), tx = gx - c0, ty = gy - r0;
+        const a = (r0 * pw + c0) * 3, b = a + 3, c = a + pw * 3, d = c + 3;
+        const w0 = (1 - tx) * (1 - ty), w1 = tx * (1 - ty), w2 = (1 - tx) * ty, w3 = tx * ty;
+        sx += pb[a] * w0 + pb[b] * w1 + pb[c] * w2 + pb[d] * w3;
+        sy += pb[a + 1] * w0 + pb[b + 1] * w1 + pb[c + 1] * w2 + pb[d + 1] * w3;
+        gp = pb[a + 2] * w0 + pb[b + 2] * w1 + pb[c + 2] * w2 + pb[d + 2] * w3;
+      }
+      return fieldAt(sx, sy, ch) - (ch === 0 ? gp : gp * 0.8);
+    }
+    const cx = Math.floor(x) - px0, cy = Math.floor(y) - py0;
     if (cx >= 0 && cy >= 0 && cx < pw && cy < ph) {
       const i = (cy * pw + cx) * 3;
       sx = pb[i];
@@ -116,6 +154,7 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
   // the light, up and to the left (no tilt on the CPU)
   const Ll = Math.hypot(-0.5, 0.65, 0.6), Lx = -0.5 / Ll, Ly = 0.65 / Ll, Lz = 0.6 / Ll;
   const SH = [0.05, 0.08, 0.14], RIM = [0.1, 0.11, 0.14];
+  const rgb = [0, 0, 0];
 
   // the low-resolution copy of a moving area, scaled up smoothly onto the canvas
   const low = document.createElement('canvas');
@@ -125,7 +164,7 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
    * n × n, into a small image that `paintLow` scales up with smoothing (soft, never blocky).
    */
   const shade = (b: Box, step = 1): ImageData => {
-    fillPixels(b);
+    fillPixels(b, step);
     const lw = Math.ceil((b.x1 - b.x0) / step), lh = Math.ceil((b.y1 - b.y0) / step);
     const out = step === 1 ? img! : g.createImageData(lw, lh);
     const d = out.data, e = 2, s = W * 0.02, shx = W * 0.004, shy = W * 0.012;
@@ -166,7 +205,6 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
         // the thin dark edge line only at full resolution: coarse samples catch it in dots
         const rim = step === 1 ? (1 - sstep(0.5, 0.53, f)) * 0.5 : 0;
         const alpha = a + sh * (1 - a);
-        const rgb = [0, 0, 0];
         for (let c = 0; c < 3; c++) {
           let v = Math.min(1, Math.max(0, (col[c] + hl) * away));
           v = mix(v, v * v * (3 - 2 * v), 0.6);
