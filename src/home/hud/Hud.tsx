@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { hud } from '../../content/hud';
 import { HudScene } from './HudScene';
-import { Panel, WidgetSlot } from './Panel';
+import { Panel } from './Panel';
 import { DataStream } from './panels/DataStream';
 import { ForceReadout } from './panels/ForceReadout';
 import { Gps } from './panels/Gps';
@@ -12,10 +12,25 @@ import { PacketLoss } from './panels/PacketLoss';
 import { ServerData } from './panels/ServerData';
 import { ServerStatus } from './panels/ServerStatus';
 import { SignalStrength } from './panels/SignalStrength';
+import { BarChart } from './widgets/BarChart';
+import { Globe } from './widgets/Globe';
+import { Network } from './widgets/Network';
+import { RingCore } from './widgets/RingCore';
+import { Scatter } from './widgets/Scatter';
+import { Scope } from './widgets/Scope';
+import { SectorMap } from './widgets/SectorMap';
+import { Sliders } from './widgets/Sliders';
+import { Transmission } from './widgets/Transmission';
+import { ViewMeter } from './widgets/ViewMeter';
+import { Wave } from './widgets/Wave';
 
 /** The HUD is laid out on a fixed 1440 × 900 frame and scaled to fit the window at ≥ 1024 px. */
 const FRAME_W = 1440;
 const FRAME_H = 900;
+
+/** Chart series, built once (the widgets memoise on them). */
+const FLOW = [hud.packetFlow.a, hud.packetFlow.b];
+const TREE = [hud.treeDepth];
 
 /** min(1, w / 1440, h / 900): the frame's scale for a stage of w × h. */
 function hudScale(w: number, h: number): number {
@@ -58,10 +73,10 @@ export function Hud() {
         <LookupData />
         <Gps />
         <div className="hud-core" data-boot="ring" style={{ gridArea: 'ring' }}>
-          <WidgetSlot name="ring" />
+          <RingCore />
         </div>
         <Panel label="TRANSMISSION" area="trans">
-          <WidgetSlot name="transmission" />
+          <Transmission a={hud.transmission.a} b={hud.transmission.b} />
           <p className="hud-caption" aria-hidden="true">
             {hud.transmission.labels.map((l) => (
               <span key={l}>{l}</span>
@@ -69,13 +84,13 @@ export function Hud() {
           </p>
         </Panel>
         <Panel label="12-AT" area="scope">
-          <WidgetSlot name="scope" />
+          <Scope />
         </Panel>
         <Panel label="VIEW" area="view">
-          <WidgetSlot name="view" />
+          <ViewMeter value={hud.view.value} levels={hud.view.levels} />
         </Panel>
         <Panel label="SLIDERS" area="sliders">
-          <WidgetSlot name="sliders" />
+          <Sliders values={hud.sliders} />
         </Panel>
         <ForceReadout />
         <Panel label="COMPUTER_GRID" area="grid">
@@ -86,30 +101,30 @@ export function Hud() {
           </ol>
         </Panel>
         <Panel label="LOCATION" area="loc" className="panel-big">
-          <WidgetSlot name="globe" />
+          <Globe />
         </Panel>
         <ServerData />
         <Panel label="TREE_DEPTH" area="tree">
-          <WidgetSlot name="tree" />
+          <BarChart name="tree" series={TREE} />
         </Panel>
         <Panel label="SECTOR_SCAN" area="sector">
-          <WidgetSlot name="sector" />
+          <SectorMap />
         </Panel>
         <DataStream />
         <SignalStrength />
         <MatrixData />
         <Panel label="PACKET_DATA_FLOW" area="flow">
-          <WidgetSlot name="flow" />
+          <BarChart name="flow" series={FLOW} />
         </Panel>
         <Panel label="VISUAL_ANALYSIS" area="visual">
-          <WidgetSlot name="scatter" />
+          <Scatter />
         </Panel>
         <PacketLoss />
         <Panel label="DIAGNOSTIC_DATA" area="diag">
-          <WidgetSlot name="network" />
+          <Network nodes={hud.nodes} />
         </Panel>
         <div className="hud-wave" data-boot="wave" style={{ gridArea: 'wave' }}>
-          <WidgetSlot name="wave" />
+          <Wave values={hud.wave} />
         </div>
       </div>
     </div>

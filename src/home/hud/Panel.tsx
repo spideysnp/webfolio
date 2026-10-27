@@ -18,8 +18,3 @@ export function Panel({ label, area, className = '', children }: { label: string
     </section>
   );
 }
-
-/** An empty, decorative box where a graphic widget mounts (filled in by Task 4). */
-export function WidgetSlot({ name, className = '' }: { name: string; className?: string }) {
-  return <div className={`hud-widget ${className}`} data-widget={name} aria-hidden="true" />;
-}

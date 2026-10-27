@@ -27,6 +27,10 @@ export type HudData = {
   grid: string[];
   transmission: { a: number[]; b: number[]; labels: string[] };
   wave: number[];
+  /** VIEW strip: a readout and the marker levels (0..1) on its rules. */
+  view: { value: string; levels: number[] };
+  /** SLIDERS: knob positions, 0..1. */
+  sliders: number[];
   nodes: { name: string; ip: string; x: number; y: number }[];
 };
 
@@ -106,6 +110,8 @@ export const hud: HudData = {
     labels: ['ACTIVE 01', 'ACTIVE 02'],
   },
   wave,
+  view: { value: '45.2', levels: [0.72, 0.38, 0.86, 0.5, 0.64, 0.28] },
+  sliders: [0.62, 0.35, 0.8, 0.48],
   nodes: [
     { name: 'MAINFRAME A', ip: '12.34.32.34', x: 0.18, y: 0.32 },
     { name: 'MAINFRAME B', ip: '83.23.98.01', x: 0.66, y: 0.3 },

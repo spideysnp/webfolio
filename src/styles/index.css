@@ -1554,6 +1554,49 @@ html.cur-off .cur-tag {
     color: var(--color-sky1);
   }
 
+  /* --- graphic widgets: the drawing is absolutely placed, so it fills its box and never sizes the panel --- */
+  .hud-widget {
+    position: relative;
+  }
+  .hud-widget > svg,
+  .hud-widget > canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .hw-spark {
+    align-self: stretch;
+  }
+  .hud-widget.hw-loss {
+    flex: 0 0 14px;
+  }
+  .hw-view > svg {
+    top: 14px;
+    height: calc(100% - 14px);
+  }
+  .hw-readout {
+    position: absolute;
+    right: 0;
+    top: 0;
+    font-size: 10px;
+    line-height: 1;
+    color: var(--hud-green);
+  }
+  .hw-text {
+    font-family: var(--hud-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    fill: var(--color-ink);
+  }
+  .hw-text-name {
+    fill: var(--color-sky1);
+    font-weight: 600;
+  }
+
   /* below 1024 px: one column, natural height; widgets get a box to fill, the title wraps.
      The scene is one window tall at the top; the section's floor colour continues below it. */
   @media (max-width: 1023.98px) {
@@ -1580,6 +1623,12 @@ html.cur-off .cur-tag {
     }
     .hud-core .hud-widget {
       min-height: 300px;
+    }
+    .hud-widget.hw-sliders {
+      min-height: 48px;
+    }
+    .hud-widget.hw-loss {
+      min-height: 14px;
     }
     .hud-wave .hud-widget {
       min-height: 48px;
