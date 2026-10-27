@@ -68,7 +68,7 @@ export function Hud() {
 
   return (
     <BootProvider value={ctx}>
-      <div className={done ? 'hud' : 'hud is-booting'} ref={stage}>
+      <div className={done ? 'hud' : 'hud is-booting'} ref={stage} aria-busy={done ? undefined : true}>
         <HudScene />
         <div className="hud-frame">
           <Header />

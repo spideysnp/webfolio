@@ -1144,6 +1144,13 @@ html.cur-off .cur-tag {
   .hud-placeholder {
     min-height: 100vh;
   }
+  /* the single column's real height (measured 3784-3819 px from 360 to 1000 px wide, any window height),
+     so content below #hud barely moves when the HUD mounts */
+  @media (max-width: 1023.98px) {
+    .hud-placeholder {
+      min-height: 3800px;
+    }
+  }
   .hud-scene {
     position: absolute;
     left: 0;
@@ -1702,5 +1709,10 @@ html.cur-off .cur-tag {
   }
   .hud.is-booting [data-row] {
     opacity: var(--p);
+  }
+  /* text not yet typed keeps its line, so the boot never changes the layout */
+  .hud [data-type]:empty::before,
+  .hud .panel-tab:empty::before {
+    content: "\200b";
   }
 }

@@ -66,6 +66,11 @@ describe('Home: the HUD is code-split', () => {
     expect(hud().querySelector('.hud-placeholder')).not.toBeNull();
   });
 
+  it('below 1024 px the placeholder holds the single column\'s measured height', () => {
+    const css = readFileSync('src/styles/index.css', 'utf8');
+    expect(css).toMatch(/@media \(max-width: 1023\.98px\) \{\s*\.hud-placeholder \{\s*min-height: 3800px;/);
+  });
+
   it('prefetches the chunk once the browser is idle after the first paint', () => {
     mount();
     expect(idle).toHaveLength(1);

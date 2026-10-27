@@ -125,7 +125,17 @@ export function useBoot(root: RefObject<HTMLElement | null>) {
       texts.push({ el: t, text, out: (ms) => countUp(text, p(ms)), last: text });
     });
 
-    const ticks = [...el.querySelectorAll<HTMLElement>('[data-tick]')].map((t) => ({ el: t, base: Number(t.textContent), last: t.textContent ?? '' }));
+    const ticks = [...el.querySelectorAll<HTMLElement>('[data-tick]')].map((t) => {
+      const text = t.textContent ?? '';
+      return { el: t, text, base: Number(text), last: text };
+    });
+    /** Put the ticking numbers back on their data values. */
+    const untick = () => {
+      for (const t of ticks) {
+        t.last = t.text;
+        t.el.textContent = t.text;
+      }
+    };
 
     const paint = (ms: number) => {
       for (const v of timed) {
@@ -152,7 +162,8 @@ export function useBoot(root: RefObject<HTMLElement | null>) {
     };
 
     finish.current = () => {
-      if (c.done) return;
+      // calm after the boot: the idle ticks stop on the data values
+      if (c.done) return untick();
       c.done = true;
       for (const v of timed) v.el.style.removeProperty('--p');
       for (const t of texts) t.el.textContent = t.text;
@@ -206,7 +217,7 @@ export function useBoot(root: RefObject<HTMLElement | null>) {
       section?.classList.remove('off');
       // restore the real text for a remount (StrictMode) of the same DOM
       for (const t of texts) t.el.textContent = t.text;
-      for (const t of ticks) t.el.textContent = String(t.base);
+      untick();
       finish.current = () => {};
     };
   }, [root]);

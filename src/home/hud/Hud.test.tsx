@@ -268,6 +268,23 @@ describe('Hud boot', () => {
     expect([spins(), lookupNums()]).toEqual(frozen);
   });
 
+  it('calm after idle puts the ticked numbers back on their data values', () => {
+    mount();
+    scrollTo(1000);
+    run(6100 + 2100);
+    expect(lookupNums()).not.toEqual(hud.lookup.map((r) => String(r.value)));
+    act(() => setCalm(true));
+    expect(lookupNums()).toEqual(hud.lookup.map((r) => String(r.value)));
+  });
+
+  it('is aria-busy while booting, not after', () => {
+    mount();
+    expect(section().querySelector('.hud')).toHaveAttribute('aria-busy', 'true');
+    scrollTo(1000);
+    run(6100);
+    expect(section().querySelector('.hud')).not.toHaveAttribute('aria-busy');
+  });
+
   it('calm: all at the end state at once, no frame task work', () => {
     setCalm(true);
     mount();

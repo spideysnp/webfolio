@@ -1,9 +1,11 @@
-import { lazy, startTransition, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Component, lazy, startTransition, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { layout } from '../engine/layout';
 import Hero from '../home/hero/Hero';
 
 /** The HUD is its own chunk: fetched when the browser is idle after the first paint, mounted when near. */
 const loadHud = () => import('../home/hud/Hud');
+/** Prefetch only: a failure here is retried by the lazy import, and caught by HudBoundary there. */
+const prefetchHud = () => void loadHud().catch(() => {});
 const Hud = lazy(() => loadHud().then((m) => ({ default: m.Hud })));
 /** Without requestIdleCallback (Safari), fetch this long after mounting. */
 const PREFETCH_FALLBACK_MS = 1500;
@@ -34,6 +36,20 @@ function Placeholder({ id, title }: { id: string; title: string }) {
 }
 
 /**
+ * If the HUD chunk fails to load (a stale hash after a redeploy, a flaky network) or the HUD throws,
+ * the section keeps its placeholder and the rest of the page stays.
+ */
+class HudBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+/**
  * The Systems section's contents. Until the section is within one screen of view (and the chunk
  * has arrived) it holds an empty one-window placeholder; the section and its h2 are Home's, so the
  * layout store, the menu and the keyboard stops see #hud from the start. The mount is a transition,
@@ -46,10 +62,10 @@ function HudSlot() {
   useEffect(() => {
     if (typeof requestIdleCallback === 'function') {
       const cancel = cancelIdleCallback;
-      const id = requestIdleCallback(() => void loadHud(), { timeout: 4000 });
+      const id = requestIdleCallback(prefetchHud, { timeout: 4000 });
       return () => cancel(id);
     }
-    const id = setTimeout(() => void loadHud(), PREFETCH_FALLBACK_MS);
+    const id = setTimeout(prefetchHud, PREFETCH_FALLBACK_MS);
     return () => clearTimeout(id);
   }, []);
 
@@ -73,7 +89,14 @@ function HudSlot() {
   }, []);
 
   const placeholder = <div ref={ref} className="hud-placeholder" aria-hidden="true" />;
-  return near ? <Suspense fallback={placeholder}><Hud /></Suspense> : placeholder;
+  if (!near) return placeholder;
+  return (
+    <HudBoundary fallback={placeholder}>
+      <Suspense fallback={placeholder}>
+        <Hud />
+      </Suspense>
+    </HudBoundary>
+  );
 }
 
 export default function Home() {

@@ -196,9 +196,11 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - **Lazy chunk:** Home keeps the `<section id="hud">` and its sr-only h2, and lazy-loads `Hud` (its own ~14 kB gzip chunk).
   The chunk is fetched on `requestIdleCallback` after first paint (1.5 s timeout fallback in Safari) and mounted (in a
   transition) once an IntersectionObserver sees the section within one screen (`rootMargin: 100% 0px`); until then a
-  one-window `.hud-placeholder`. Measured: no long task from the mount, even at 4× CPU throttle.
+  `.hud-placeholder` (one window; 3800 px below 1024 px, the single column's measured height). A chunk that fails to
+  load (stale hash after a redeploy) leaves the placeholder via `HudBoundary`; the rest of Home stays. Measured: no long task from the mount, even at 4× CPU throttle.
 - **Boot** (`boot.ts` pure timeline, `useBoot.ts` clock): 6 s, starts at ≥ 40% in view (of the section or the window, whichever
-  is shorter), freezes off-screen or when the page is covered, resumes on return; plays again on each visit to Home.
+  is shorter), freezes off-screen or when the page is covered, resumes on return. Leaving Home unmounts the HUD, so coming back to
+  Home replays the boot from the start (scrolling away and back within Home only pauses it).
   Order (ms): grid 0, bottom rule 0, title types 200, badge 400, left titles 500, ring 600, panel frames 900→2400 (120 apart,
   capped at 2400), table rows 1400→3400 (numbers count up, code lines type), globe 1800, bars 2200, wave 2400, network 3600,
   scatter 3800. One frame task writes `--p` / text / widget `setT` only on change; React renders at t = 0 and at the end.
@@ -207,7 +209,7 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - **Idle** (same task, in view and not calm): rings 0.02 rad/s outer (alternating, faster inwards), globe 0.15 rad/s, wave,
   scatter twinkle, scope/sector sweeps, orbits, two ticking numbers. ~0.8 ms script per frame (≤ 2.2 ms at 4× throttle).
   `#hud.off` out of view pauses the scene's CSS animations. Calm: end state at once, no idle motion; calm switched on
-  mid-boot jumps everything to the end.
+  mid-boot jumps everything to the end; after the boot it puts the ticked numbers back. `aria-busy` on the HUD while booting.
 
 ## Gotchas found along the way
 - SVG ids `gooA`/`gooB` belong to the player-button filters; the close-bubble split uses `blobA`/`blobB` + `blobGoo`.
