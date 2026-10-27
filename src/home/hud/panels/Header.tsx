@@ -6,8 +6,8 @@ export function Header() {
     <>
       <div className="hud-title" data-boot="title" style={{ gridArea: 'title' }}>
         <p className="hud-title-line">
-          <span className="hud-title-text font-wide">{hud.title}</span>
-          <span className="hud-sub">{hud.sub}</span>
+          <span className="hud-title-text font-wide" data-type="title">{hud.title}</span>
+          <span className="hud-sub" data-type="title">{hud.sub}</span>
         </p>
         <span className="hud-title-rule" aria-hidden="true" />
       </div>

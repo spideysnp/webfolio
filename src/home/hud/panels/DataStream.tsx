@@ -9,7 +9,9 @@ export function DataStream() {
       </span>
       <ol className="hud-code">
         {hud.stream.map((line, i) => (
-          <li key={i}>{line}</li>
+          <li key={i} data-row="" data-type="">
+            {line}
+          </li>
         ))}
       </ol>
     </Panel>

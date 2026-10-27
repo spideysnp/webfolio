@@ -1140,6 +1140,10 @@ html.cur-off .cur-tag {
   .hud-section {
     overflow: hidden;
   }
+  /* stands in for the lazy HUD until it mounts (Home's HudSlot) */
+  .hud-placeholder {
+    min-height: 100vh;
+  }
   .hud-scene {
     position: absolute;
     left: 0;
@@ -1213,29 +1217,39 @@ html.cur-off .cur-tag {
     }
   }
 
-  /* --- glass panel --- */
+  /* --- glass panel ---
+     The panel lays out its content; the glass (rim, frost, inner shading, gloss cap) is its own
+     layer, .panel-glass, so the boot can draw the frame in while the title types. The drop
+     shadow stays on the panel (overflow would clip it on the glass). */
   .panel {
     position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    padding: 6px 6px 8px;
+    /* the old 1 px border, now drawn by the glass, kept as padding */
+    padding: 7px 7px 9px;
     border-radius: 10px;
-    border: 1px solid var(--hud-rim);
-    background: rgba(255, 255, 255, 0.55);
-    box-shadow:
-      0 8px 22px rgba(0, 60, 120, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      inset 0 -6px 12px rgba(120, 200, 255, 0.18);
-    -webkit-backdrop-filter: blur(10px) saturate(1.3);
-    backdrop-filter: blur(10px) saturate(1.3);
+    box-shadow: 0 8px 22px rgba(0, 60, 120, 0.16);
     font-size: 10px;
     line-height: 1.3;
     overflow: hidden;
   }
+  .panel > .panel-glass {
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+    border: 1px solid var(--hud-rim);
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      inset 0 -6px 12px rgba(120, 200, 255, 0.18);
+    -webkit-backdrop-filter: blur(10px) saturate(1.3);
+    backdrop-filter: blur(10px) saturate(1.3);
+    pointer-events: none;
+  }
   /* gloss cap over the top 45% */
-  .panel::before {
+  .panel-glass::before {
     content: "";
     position: absolute;
     left: 0;
@@ -1244,7 +1258,6 @@ html.cur-off .cur-tag {
     height: 45%;
     border-radius: 9px 9px 0 0;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0));
-    pointer-events: none;
   }
   .panel > * {
     position: relative;
@@ -1642,7 +1655,52 @@ html.cur-off .cur-tag {
 
 /* No backdrop blur: a near-solid glass so the text stays readable over the scene. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .panel {
+  .panel > .panel-glass {
     background: rgba(240, 248, 255, 0.92);
+  }
+}
+
+/* HUD boot (useBoot): while .hud has .is-booting, each timed element carries --p (0..1) and these
+   rules draw it in. The class goes at the end of the boot (and never comes in calm), so the
+   finished HUD has none of these transforms. */
+@layer components {
+  .hud-rule {
+    display: block;
+    height: 1px;
+    margin-bottom: 3px;
+    background: linear-gradient(90deg, rgba(42, 143, 230, 0), rgba(42, 143, 230, 0.6) 6%, rgba(42, 143, 230, 0.6) 94%, rgba(42, 143, 230, 0));
+    transform-origin: left;
+  }
+  .hud.is-booting [data-boot="dots"] {
+    opacity: var(--p);
+  }
+  .hud.is-booting .hud-rule,
+  .hud.is-booting .hud-title-rule {
+    transform-origin: left;
+    transform: scaleX(var(--p));
+  }
+  .hud.is-booting .hud-badge {
+    opacity: var(--p);
+    transform: translateX(calc((1 - var(--p)) * 48px));
+  }
+  /* a panel: corner ticks first, the glass grows out to them, then the contents */
+  .hud.is-booting .panel {
+    box-shadow: 0 8px 22px rgba(0, 60, 120, calc(0.16 * var(--p)));
+  }
+  .hud.is-booting .panel > .panel-tick {
+    opacity: min(1, calc(var(--p) * 5));
+  }
+  .hud.is-booting .panel > .panel-glass {
+    opacity: var(--p);
+    transform: scale(calc(0.9 + 0.1 * var(--p)));
+  }
+  .hud.is-booting .panel > .panel-tab {
+    opacity: min(1, calc(var(--p) * 6));
+  }
+  .hud.is-booting .panel-body {
+    opacity: clamp(0, calc(var(--p) * 2 - 1), 1);
+  }
+  .hud.is-booting [data-row] {
+    opacity: var(--p);
   }
 }

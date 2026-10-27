@@ -93,7 +93,7 @@ export function HudScene() {
       </defs>
 
       <rect width={W} height={H} fill="url(#hud-sky)" />
-      <rect width={W} height={H} fill="url(#hud-dots)" mask="url(#hud-dotmask)" />
+      <rect width={W} height={H} fill="url(#hud-dots)" mask="url(#hud-dotmask)" data-boot="dots" />
 
       <g filter="url(#hud-soft)" fill="none" stroke="#fff" strokeOpacity="0.6" strokeWidth="10" strokeLinecap="round">
         {RIBBONS.map((d, i) => (

@@ -6,9 +6,9 @@ import { ease, globePoints, rng, stage, AQUA } from './widgetModel';
 
 const POINTS = 1400;
 const SEED = 51;
-/** radians per ms the globe turns while idle (a turn in about 80 s) */
-const TURN = 0.000078;
-/** idle turns in steps of this (≈ 0.6 px at the rim, ~16 repaints a second) and skips frames in between */
+/** radians per ms the globe turns while idle: 0.15 rad/s, a turn in about 42 s */
+const TURN = 0.00015;
+/** idle turns in steps of this (≈ 0.6 px at the rim, 30 repaints a second) and skips frames in between */
 const ROT_STEP = 0.005;
 const FALLBACK = [320, 260] as const;
 

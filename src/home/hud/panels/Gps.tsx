@@ -6,9 +6,9 @@ export function Gps() {
     <Panel label="GPS_DATA" area="gps">
       <dl className="hud-gps">
         {hud.gps.map((g) => (
-          <div key={g.label}>
+          <div key={g.label} data-row="">
             <dt>{g.label}</dt>
-            <dd>{g.value}</dd>
+            <dd data-type="">{g.value}</dd>
           </div>
         ))}
       </dl>

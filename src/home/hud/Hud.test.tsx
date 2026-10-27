@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { hud } from '../../content/hud';
+import { setCalm } from '../../engine/calm';
+import { layout } from '../../engine/layout';
+import { setShell } from '../../shell/shellState';
 import { Hud } from './Hud';
 
 /** Panel labels in reading order (the order a single column shows below 1024 px). */
@@ -29,13 +32,13 @@ const ORDER = [
 
 const WIDGETS = ['ring', 'globe', 'transmission', 'scope', 'view', 'sliders', 'dial', 'sector', 'sparkline', 'flow', 'scatter', 'loss-bar', 'network', 'tree', 'wave'];
 
-describe('Hud', () => {
-  it('has the sr-only Systems heading and the scene behind, aria-hidden', () => {
+describe('Hud (end state)', () => {
+  // the content tests read the finished HUD: calm shows the end state at once
+  beforeEach(() => setCalm(true));
+
+  it('leaves the Systems heading to Home (it exists before the lazy chunk), the scene behind, aria-hidden', () => {
     const { container } = render(<Hud />);
-    const h2 = screen.getByRole('heading', { level: 2, name: 'Systems' });
-    expect(h2.id).toBe('hud-title');
-    expect(h2).toHaveClass('sr-only');
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1);
+    expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
     expect(container.querySelector('svg.hud-scene')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByText(hud.title)).toBeInTheDocument();
     expect(screen.getByText(hud.badge)).toBeInTheDocument();
@@ -141,5 +144,165 @@ describe('Hud', () => {
     expect(css).toMatch(/grid-template-columns:\s*97fr 123fr 77fr 120fr 75fr 80fr 144fr 46fr/);
     expect(css).toMatch(/@media \(max-width: 1023\.98px\)/);
     expect(css).toMatch(/@supports not \(\(backdrop-filter/);
+  });
+});
+
+/* ------------------------------------------------------------------ boot clock */
+
+let queue: FrameRequestCallback[] = [];
+let now = 0;
+/** Run the shared loop for `ms`, one frame every 50 ms (the loop clamps dt at 100). */
+const run = (ms: number) =>
+  act(() => {
+    for (const end = now + ms; now < end; ) {
+      now += 50;
+      const q = queue;
+      queue = [];
+      for (const cb of q) cb(now);
+    }
+  });
+/** The section is one 800 px window tall, 1000 px down the page. */
+const BOX = { top: 1000, h: 800 };
+const scrollTo = (y: number) => vi.spyOn(window, 'scrollY', 'get').mockReturnValue(y);
+const mount = () =>
+  render(
+    <section id="hud">
+      <Hud />
+    </section>,
+  );
+const section = () => document.getElementById('hud') as HTMLElement;
+const title = () => section().querySelector('.hud-title-text')!.textContent;
+const bootP = (sel: string) => (section().querySelector(sel) as HTMLElement).style.getPropertyValue('--p');
+const ringOpacity = () => section().querySelector('[data-rings]')!.getAttribute('opacity');
+const spins = () => [...section().querySelectorAll('[data-widget="ring"] [data-spin]')].map((g) => g.getAttribute('transform'));
+const lookupNums = () => [...section().querySelectorAll('.hud-lookup td.num')].map((td) => td.textContent);
+
+describe('Hud boot', () => {
+  beforeEach(() => {
+    queue = [];
+    now = 0;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (queue.push(cb), queue.length));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => null) as never);
+    vi.spyOn(layout, 'box').mockImplementation((id) => (id === 'hud' ? BOX : { top: 0, h: 0 }));
+    layout.vh = 800;
+    scrollTo(0);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('renders at t = 0: nothing typed, panels and rows hidden, widgets at 0', () => {
+    mount();
+    expect(title()).toBe('');
+    expect(section().querySelector('.hud')).toHaveClass('is-booting');
+    expect(bootP('[data-boot="lookup"]')).toBe('0');
+    expect(bootP('.hud-lookup tr')).toBe('0');
+    expect(lookupNums().every((n) => n === '0')).toBe(true);
+    expect(ringOpacity()).toBe('0');
+  });
+
+  it('the boot starts at 40% in view, freezes off-screen, resumes on return', () => {
+    mount();
+    scrollTo(300); // 12.5% in view
+    run(1000);
+    expect(title()).toBe('');
+    scrollTo(520); // 40%
+    run(700);
+    const typedSoFar = title()!;
+    expect(typedSoFar.length).toBeGreaterThan(0);
+    expect(typedSoFar).not.toBe(hud.title);
+    expect(section()).not.toHaveClass('off');
+
+    scrollTo(3000); // gone
+    run(2000);
+    expect(title()).toBe(typedSoFar);
+    expect(section()).toHaveClass('off');
+
+    scrollTo(1000);
+    run(300);
+    expect(section()).not.toHaveClass('off');
+    expect(title()!.length).toBeGreaterThan(typedSoFar.length);
+    run(6000);
+    expect(title()).toBe(hud.title);
+    expect(section().querySelector('.hud')).not.toHaveClass('is-booting');
+    expect(bootP('[data-boot="lookup"]')).toBe('');
+    expect(ringOpacity()).toBe('1');
+    expect(lookupNums()).toEqual(hud.lookup.map((r) => String(r.value)));
+  });
+
+  it('does not run while the page is covered', () => {
+    mount();
+    scrollTo(1000);
+    act(() => setShell({ covered: true }));
+    run(1000);
+    expect(title()).toBe('');
+    act(() => setShell({ covered: false }));
+    run(500);
+    expect(title()).not.toBe('');
+  });
+
+  it('idles after the boot: rings turn, two lookup numbers tick every 2 s, only in view', () => {
+    mount();
+    scrollTo(1000);
+    run(6100);
+    const s0 = spins();
+    run(1000);
+    const s1 = spins();
+    expect(s1).not.toEqual(s0);
+    // alternating directions
+    const deg = s1.map((t) => Number(/rotate\((-?[\d.]+)\)/.exec(t!)![1]));
+    expect(Math.sign(deg[deg.length - 1])).not.toBe(Math.sign(deg[deg.length - 2]));
+
+    const base = hud.lookup.map((r) => String(r.value));
+    run(2100);
+    const ticked = lookupNums();
+    const changed = ticked.filter((n, i) => n !== base[i]);
+    expect(changed).toHaveLength(2);
+
+    scrollTo(3000);
+    run(100);
+    const frozen = [spins(), lookupNums()];
+    run(5000);
+    expect([spins(), lookupNums()]).toEqual(frozen);
+  });
+
+  it('calm: all at the end state at once, no frame task work', () => {
+    setCalm(true);
+    mount();
+    expect(title()).toBe(hud.title);
+    expect(section().querySelector('.hud')).not.toHaveClass('is-booting');
+    expect(ringOpacity()).toBe('1');
+    scrollTo(1000);
+    const s0 = spins();
+    run(3000);
+    expect(spins()).toEqual(s0);
+    expect(lookupNums()).toEqual(hud.lookup.map((r) => String(r.value)));
+  });
+
+  it('calm switched on mid-boot jumps everything to the end', () => {
+    mount();
+    scrollTo(1000);
+    run(1000);
+    expect(title()).not.toBe(hud.title);
+    act(() => setCalm(true));
+    expect(title()).toBe(hud.title);
+    expect(ringOpacity()).toBe('1');
+    expect(bootP('[data-boot="lookup"]')).toBe('');
+    expect(section().querySelector('.hud')).not.toHaveClass('is-booting');
+    expect(lookupNums()).toEqual(hud.lookup.map((r) => String(r.value)));
+  });
+
+  it('leaving Home mid-boot leaves no frame task or timer behind', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval'] });
+    const { unmount } = mount();
+    scrollTo(1000);
+    run(1000);
+    unmount();
+    run(100);
+    expect(queue).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
   });
 });

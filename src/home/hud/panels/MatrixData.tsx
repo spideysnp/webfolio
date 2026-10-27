@@ -7,9 +7,11 @@ export function MatrixData() {
       <table className="hud-table hud-matrix">
         <tbody>
           {hud.matrix.map((row, r) => (
-            <tr key={r}>
+            <tr key={r} data-row="">
               {row.map((v, c) => (
-                <td key={c}>{v}</td>
+                <td key={c} data-count="">
+                  {v}
+                </td>
               ))}
             </tr>
           ))}

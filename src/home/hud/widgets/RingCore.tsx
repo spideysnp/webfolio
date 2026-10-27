@@ -9,8 +9,13 @@ const R = 96;
 const BUBBLE = 0.22;
 const SPECKLES = 240;
 
-/** Degrees per ms for each ring's idle turn (alternating directions, slower outwards). */
-const spinRate = (i: number) => (i % 2 ? -1 : 1) * (0.006 - i * 0.0006);
+/** The outermost ring's idle turn, rad/s; each ring inwards turns 25% faster, in alternating directions. */
+const OUTER_RAD_S = 0.02;
+/** Degrees per ms for ring i (0 = innermost). */
+const spinRate = (i: number) => {
+  const out = RINGS - 1 - i;
+  return (out % 2 ? -1 : 1) * OUTER_RAD_S * (1 + out * 0.25) * (180 / Math.PI) / 1000;
+};
 
 /**
  * The centre ring cluster: 7 translucent glossy rings (aqua / sky / lime) with white highlight

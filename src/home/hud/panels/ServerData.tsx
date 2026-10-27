@@ -6,7 +6,9 @@ export function ServerData() {
     <Panel label="SERVER_DATA" area="srv">
       <ol className="hud-log">
         {hud.serverLog.map((line) => (
-          <li key={line}>{line}</li>
+          <li key={line} data-row="" data-type="">
+            {line}
+          </li>
         ))}
       </ol>
     </Panel>

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { hud } from '../../content/hud';
 import { HudScene } from './HudScene';
 import { Panel } from './Panel';
+import { BootProvider, useBoot, type WidgetBootId } from './useBoot';
 import { DataStream } from './panels/DataStream';
 import { ForceReadout } from './panels/ForceReadout';
 import { Gps } from './panels/Gps';
@@ -40,9 +41,13 @@ function hudScale(w: number, h: number): number {
 /**
  * The Systems HUD: the background2 scene, then the panel grid in reading order
  * (the grid areas place them like the reference at ≥ 1024 px; below, one column in this order).
+ * It boots up when it comes into view (useBoot), then idles. Home owns the section and its h2,
+ * and lazy-loads this module.
  */
 export function Hud() {
   const stage = useRef<HTMLDivElement>(null);
+  const { done, ctx } = useBoot(stage);
+  const w = (id: WidgetBootId) => ({ t: ctx.t, ref: ctx.slot(id) });
 
   // layout effect: the first paint is already at the fitted scale
   useLayoutEffect(() => {
@@ -62,71 +67,73 @@ export function Hud() {
   }, []);
 
   return (
-    <div className="hud" ref={stage}>
-      <HudScene />
-      <h2 id="hud-title" className="sr-only">
-        Systems
-      </h2>
-      <div className="hud-frame">
-        <Header />
-        <ServerStatus />
-        <LookupData />
-        <Gps />
-        <div className="hud-core" data-boot="ring" style={{ gridArea: 'ring' }}>
-          <RingCore />
-        </div>
-        <Panel label="TRANSMISSION" area="trans">
-          <Transmission a={hud.transmission.a} b={hud.transmission.b} />
-          <p className="hud-caption" aria-hidden="true">
-            {hud.transmission.labels.map((l) => (
-              <span key={l}>{l}</span>
-            ))}
-          </p>
-        </Panel>
-        <Panel label="12-AT" area="scope">
-          <Scope />
-        </Panel>
-        <Panel label="VIEW" area="view">
-          <ViewMeter value={hud.view.value} levels={hud.view.levels} />
-        </Panel>
-        <Panel label="SLIDERS" area="sliders">
-          <Sliders values={hud.sliders} />
-        </Panel>
-        <ForceReadout />
-        <Panel label="COMPUTER_GRID" area="grid">
-          <ol className="hud-code">
-            {hud.grid.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ol>
-        </Panel>
-        <Panel label="LOCATION" area="loc" className="panel-big">
-          <Globe />
-        </Panel>
-        <ServerData />
-        <Panel label="TREE_DEPTH" area="tree">
-          <BarChart name="tree" series={TREE} />
-        </Panel>
-        <Panel label="SECTOR_SCAN" area="sector">
-          <SectorMap />
-        </Panel>
-        <DataStream />
-        <SignalStrength />
-        <MatrixData />
-        <Panel label="PACKET_DATA_FLOW" area="flow">
-          <BarChart name="flow" series={FLOW} />
-        </Panel>
-        <Panel label="VISUAL_ANALYSIS" area="visual">
-          <Scatter />
-        </Panel>
-        <PacketLoss />
-        <Panel label="DIAGNOSTIC_DATA" area="diag">
-          <Network nodes={hud.nodes} />
-        </Panel>
-        <div className="hud-wave" data-boot="wave" style={{ gridArea: 'wave' }}>
-          <Wave values={hud.wave} />
+    <BootProvider value={ctx}>
+      <div className={done ? 'hud' : 'hud is-booting'} ref={stage}>
+        <HudScene />
+        <div className="hud-frame">
+          <Header />
+          <ServerStatus />
+          <LookupData />
+          <Gps />
+          <div className="hud-core" data-boot="ring" style={{ gridArea: 'ring' }}>
+            <RingCore {...w('ring')} />
+          </div>
+          <Panel label="TRANSMISSION" area="trans">
+            <Transmission {...w('bars')} a={hud.transmission.a} b={hud.transmission.b} />
+            <p className="hud-caption" aria-hidden="true">
+              {hud.transmission.labels.map((l) => (
+                <span key={l}>{l}</span>
+              ))}
+            </p>
+          </Panel>
+          <Panel label="12-AT" area="scope">
+            <Scope {...w('globe')} />
+          </Panel>
+          <Panel label="VIEW" area="view">
+            <ViewMeter {...w('bars')} value={hud.view.value} levels={hud.view.levels} />
+          </Panel>
+          <Panel label="SLIDERS" area="sliders">
+            <Sliders {...w('bars')} values={hud.sliders} />
+          </Panel>
+          <ForceReadout />
+          <Panel label="COMPUTER_GRID" area="grid">
+            <ol className="hud-code">
+              {hud.grid.map((line) => (
+                <li key={line} data-row="" data-type="">
+                  {line}
+                </li>
+              ))}
+            </ol>
+          </Panel>
+          <Panel label="LOCATION" area="loc" className="panel-big">
+            <Globe {...w('globe')} />
+          </Panel>
+          <ServerData />
+          <Panel label="TREE_DEPTH" area="tree">
+            <BarChart {...w('bars')} name="tree" series={TREE} />
+          </Panel>
+          <Panel label="SECTOR_SCAN" area="sector">
+            <SectorMap {...w('globe')} />
+          </Panel>
+          <DataStream />
+          <SignalStrength />
+          <MatrixData />
+          <Panel label="PACKET_DATA_FLOW" area="flow">
+            <BarChart {...w('bars')} name="flow" series={FLOW} />
+          </Panel>
+          <Panel label="VISUAL_ANALYSIS" area="visual">
+            <Scatter {...w('scatter')} />
+          </Panel>
+          <PacketLoss />
+          <Panel label="DIAGNOSTIC_DATA" area="diag">
+            <Network {...w('network')} nodes={hud.nodes} />
+          </Panel>
+          <div className="hud-wave" data-boot="wave" style={{ gridArea: 'wave' }}>
+            <span className="hud-rule" data-boot="rule" aria-hidden="true" />
+            <Wave {...w('wave')} values={hud.wave} />
+          </div>
         </div>
       </div>
-    </div>
+    </BootProvider>
   );
 }
