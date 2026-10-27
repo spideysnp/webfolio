@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { hud } from '../../content/hud';
 import { HudScene } from './HudScene';
 import { Panel, WidgetSlot } from './Panel';
@@ -29,7 +29,8 @@ function hudScale(w: number, h: number): number {
 export function Hud() {
   const stage = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // layout effect: the first paint is already at the fitted scale
+  useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
     let last = '';
@@ -62,8 +63,9 @@ export function Hud() {
         <Panel label="TRANSMISSION" area="trans">
           <WidgetSlot name="transmission" />
           <p className="hud-caption" aria-hidden="true">
-            <span>ACTIVE 01</span>
-            <span>ACTIVE 02</span>
+            {hud.transmission.labels.map((l) => (
+              <span key={l}>{l}</span>
+            ))}
           </p>
         </Panel>
         <Panel label="12-AT" area="scope">

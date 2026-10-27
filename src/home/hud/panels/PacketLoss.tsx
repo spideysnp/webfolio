@@ -2,17 +2,19 @@ import { hud } from '../../../content/hud';
 import { Panel, WidgetSlot } from '../Panel';
 
 export function PacketLoss() {
+  const { flowA, flowB, labelA, labelB } = hud.packetLoss;
   return (
     <Panel label="PACKET_LOSS" area="loss">
       <WidgetSlot name="loss-bar" />
+      {/* name before value in the markup; CSS shows the value first, as the reference does */}
       <dl className="hud-flows">
         <div>
-          <dd className="num">{hud.packetLoss.flowA}</dd>
-          <dt>FLOW A</dt>
+          <dt>{labelA}</dt>
+          <dd className="num">{flowA}</dd>
         </div>
         <div>
-          <dd className="num">{hud.packetLoss.flowB}</dd>
-          <dt>FLOW B</dt>
+          <dt>{labelB}</dt>
+          <dd className="num">{flowB}</dd>
         </div>
       </dl>
     </Panel>

@@ -12,18 +12,20 @@ export type HudData = {
   badge: string;
   serverStatus: { label: string; state: ServerState }[];
   lookup: { code: string; value: number; bars: number[] }[];
-  gps: { lon: string; lat: string };
+  /** The reference's GPS block, in its on-screen order and with its own labels. */
+  gps: { label: string; value: string }[];
+  streamTag: string;
   stream: string[];
   signal: { value: number; series: number[] };
   matrix: number[][];
   packetFlow: { a: number[]; b: number[] };
-  packetLoss: { segments: number[]; flowA: string; flowB: string };
+  packetLoss: { segments: number[]; flowA: string; flowB: string; labelA: string; labelB: string };
   serverLog: string[];
   treeDepth: number[];
   force: number[];
   /** Small text block under FORCE (the reference's "computer grid" strings). */
   grid: string[];
-  transmission: { a: number[]; b: number[] };
+  transmission: { a: number[]; b: number[]; labels: string[] };
   wave: number[];
   nodes: { name: string; ip: string; x: number; y: number }[];
 };
@@ -54,11 +56,15 @@ export const hud: HudData = {
     { code: 'DAC', value: 454, bars: [0.7, 0.3] },
     { code: 'PEW', value: 227, bars: [0.4, 0.6] },
   ],
-  gps: { lon: 'N 51° 30\' 0.5486"', lat: 'W 0° 7\' 34.4503"' },
+  gps: [
+    { label: 'LONGITUDE', value: 'N 51° 30\' 0.5486"' },
+    { label: 'LATITUDE', value: 'W 0° 7\' 34.4503"' },
+  ],
+  streamTag: 'IMPORT_DATA',
   stream: [
     '>>> IMPORT SOCKET',
     '>>> IMPORT STRUCT',
-    ">>> SOCKET.INET_NTOA(STRUCT.PACK('>I'))",
+    '>>> SOCKET.INET_NTOA(PACK)',
     '197.38.59.143',
     '>>> DISPLAYING DATA MATRIX',
     '7ANF8XAR HRDKRAE6 K9E7D2JL',
@@ -80,7 +86,7 @@ export const hud: HudData = {
     a: [0.42, 0.55, 0.68, 0.9, 0.62, 0.78, 0.95, 0.7, 0.58, 0.82, 0.66, 0.5],
     b: [0.3, 0.48, 0.6, 0.72, 0.85, 0.52, 0.74, 0.88, 0.64, 0.7, 0.92, 0.44],
   },
-  packetLoss: { segments: [0.22, 0.18, 0.1, 0.25, 0.25], flowA: '+175.08', flowB: '+127.05' },
+  packetLoss: { segments: [0.22, 0.18, 0.1, 0.25, 0.25], flowA: '+175.08', flowB: '+127.05', labelA: 'FLOW A', labelB: 'FLOW B' },
   serverLog: [
     'SERVER1. MAINFRAME.LOG 217.146.191.18',
     'SERVER2. MAINFRAME.LOG 217.146.191.19',
@@ -97,6 +103,7 @@ export const hud: HudData = {
   transmission: {
     a: [0.3, 0.35, 0.42, 0.5, 0.58, 0.66, 0.74, 0.82, 0.9, 0.9, 0.82, 0.74, 0.66, 0.58, 0.5, 0.42, 0.35, 0.3],
     b: [0.28, 0.34, 0.4, 0.48, 0.56, 0.64, 0.72, 0.8, 0.88, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.44, 0.36, 0.3],
+    labels: ['ACTIVE 01', 'ACTIVE 02'],
   },
   wave,
   nodes: [

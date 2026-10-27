@@ -5,7 +5,7 @@ export function DataStream() {
   return (
     <Panel label="DATA_STREAM" area="stream">
       <span className="hud-tag" aria-hidden="true">
-        IMPORT_DATA
+        {hud.streamTag}
       </span>
       <ol className="hud-code">
         {hud.stream.map((line, i) => (

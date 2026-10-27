@@ -25,6 +25,10 @@ describe('hud sample data', () => {
     expect(hud.stream.length).toBeGreaterThan(0);
     expect(hud.signal.series.length).toBeGreaterThan(1);
     expect(hud.packetLoss.segments.length).toBeGreaterThan(1);
+    expect(hud.gps.map((g) => g.label)).toEqual(['LONGITUDE', 'LATITUDE']);
+    expect(hud.transmission.labels).toEqual(['ACTIVE 01', 'ACTIVE 02']);
+    expect([hud.packetLoss.labelA, hud.packetLoss.labelB]).toEqual(['FLOW A', 'FLOW B']);
+    expect(hud.streamTag).toBe('IMPORT_DATA');
   });
 
   it('server states are ONLINE or OFFLINE and series are finite numbers', () => {

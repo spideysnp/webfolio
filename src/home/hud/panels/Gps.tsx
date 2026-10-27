@@ -5,10 +5,12 @@ export function Gps() {
   return (
     <Panel label="GPS_DATA" area="gps">
       <dl className="hud-gps">
-        <dt>LONGITUDE</dt>
-        <dd>{hud.gps.lon}</dd>
-        <dt>LATITUDE</dt>
-        <dd>{hud.gps.lat}</dd>
+        {hud.gps.map((g) => (
+          <div key={g.label}>
+            <dt>{g.label}</dt>
+            <dd>{g.value}</dd>
+          </div>
+        ))}
       </dl>
     </Panel>
   );
