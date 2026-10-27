@@ -5,7 +5,7 @@ import { HudScene } from './HudScene';
 import { TOWERS } from './sceneModel';
 
 describe('HudScene', () => {
-  it('renders one aria-hidden SVG with 14 towers and their mirror', () => {
+  it('renders one aria-hidden SVG with 12 towers and their mirror', () => {
     const { container } = render(<HudScene />);
     const svgs = container.querySelectorAll('svg');
     expect(svgs).toHaveLength(1);

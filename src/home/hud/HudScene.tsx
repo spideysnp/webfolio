@@ -18,13 +18,16 @@ function TowerShape({ i, mirror }: { i: number; mirror?: boolean }) {
   const h = t.h * H;
   const y = HORIZON - h;
   const side = w * 0.08;
+  const cap = Math.min(h * 0.08, w * 0.4);
+  const rx = Math.min(w * 0.35, cap);
   const props = mirror ? { 'data-tower-mirror': i } : { 'data-tower': i };
+  const dome = `M ${x} ${y + cap} Q ${x} ${y} ${x + rx} ${y} L ${x + w - rx} ${y} Q ${x + w} ${y} ${x + w} ${y + cap} Z`;
   return (
     <g {...props}>
-      <rect x={x} y={y} width={w} height={h} rx={5} fill="url(#hud-glass)" />
-      <rect x={x + w - side} y={y + 4} width={side} height={h - 4} fill="#9fc2e2" opacity={0.75} />
-      <rect x={x} y={y} width={w} height={9} rx={4.5} fill="#fff" opacity={0.95} />
-      <rect x={x} y={y + 4} width={1} height={h - 4} fill="#fff" opacity={0.9} />
+      <rect x={x} y={y} width={w} height={h} rx={rx} fill="url(#hud-glass)" />
+      <rect x={x + w - side} y={y + cap} width={side} height={h - cap} fill="#9fc2e2" opacity={0.75} />
+      <path d={dome} fill="url(#hud-cap)" />
+      <rect x={x} y={y + cap * 0.6} width={1.5} height={h - cap * 0.6} fill="#7fb0e0" opacity={0.85} />
     </g>
   );
 }
@@ -61,6 +64,10 @@ export function HudScene() {
           <stop offset="0" stopColor="#eaf4fc" />
           <stop offset="0.6" stopColor="#c6dff4" />
           <stop offset="1" stopColor="#fff" />
+        </linearGradient>
+        <linearGradient id="hud-cap" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset="1" stopColor="#e6f2fc" />
         </linearGradient>
         <linearGradient id="hud-haze" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#fff" stopOpacity="0" />
