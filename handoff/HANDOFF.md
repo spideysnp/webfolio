@@ -15,7 +15,9 @@ Read this first in a new chat. It records where the work stands as of **round 44
   keyboard stops, section glides) done on local branch `build/shell`; Plan 3 (quick fixes) on `build/quick-fixes`; Plan 4
   (Hero: bubbles, sun + light leak, centred liquid-metal title, aurora ribbons) on `build/hero`
   (`docs/superpowers/plans/2026-10-23-hero.md`). Nothing is pushed to GitHub (owner's rule).
-  `npm run dev` → http://localhost:5173/webfolio/. Next: HUD section (see "Next batch" below).
+  Plan 5 (the Systems HUD on Home, see "Plan 5 (HUD)" below) on `build/hud`
+  (`docs/superpowers/plans/2026-10-26-hud.md`).
+  `npm run dev` → http://localhost:5173/webfolio/.
 
 ## Owner's details (already in the mockup)
 - Name **Cirilo** (hero shows `CIRILO`). Subtitle: `DATA ENGINEERING & CYBERSECURITY · BUILDING INTELLIGENCE FOR THE PHYSICAL WORLD`.
@@ -184,6 +186,29 @@ Read this first in a new chat. It records where the work stands as of **round 44
   mount, on resize and on layout changes, so a late font swap that only moves the subtitle can leave them a few px off; minor
   review items are in `.superpowers/sdd/2026-10-23-hero/progress.md`.
 
+## Plan 5 (HUD) — decisions and carry-forwards
+- `src/home/hud/`: the Systems section (`#hud`, menu row "Systems"), right after the hero. A Frutiger Aero take on
+  `new-refs/fui-dash/` over a recreation of `background2.jpg` (`HudScene`). ≥ 1024 px: one window tall, a fixed 1440 × 900
+  frame scaled to fit (`--hud-scale`); below: one column of panels in reading order.
+- **v3 data hook:** every number, label and series comes from `src/content/hud.ts` (SAMPLE data, typed `HudData`). The v3
+  source replaces that one export; panels never hard-code data. The two ticking LOOKUP numbers (rows `TICK_ROWS` in
+  `boot.ts`) are simulated idle motion around the data value, to be replaced by live updates.
+- **Lazy chunk:** Home keeps the `<section id="hud">` and its sr-only h2, and lazy-loads `Hud` (its own ~14 kB gzip chunk).
+  The chunk is fetched on `requestIdleCallback` after first paint (1.5 s timeout fallback in Safari) and mounted (in a
+  transition) once an IntersectionObserver sees the section within one screen (`rootMargin: 100% 0px`); until then a
+  one-window `.hud-placeholder`. Measured: no long task from the mount, even at 4× CPU throttle.
+- **Boot** (`boot.ts` pure timeline, `useBoot.ts` clock): 6 s, starts at ≥ 40% in view (of the section or the window, whichever
+  is shorter), freezes off-screen or when the page is covered, resumes on return; plays again on each visit to Home.
+  Order (ms): grid 0, bottom rule 0, title types 200, badge 400, left titles 500, ring 600, panel frames 900→2400 (120 apart,
+  capped at 2400), table rows 1400→3400 (numbers count up, code lines type), globe 1800, bars 2200, wave 2400, network 3600,
+  scatter 3800. One frame task writes `--p` / text / widget `setT` only on change; React renders at t = 0 and at the end.
+  DOM hooks: `data-boot` (panels and timed parts), `data-row`, `data-type`, `data-count`, `data-tick`. CSS draws the parts in
+  only while `.hud.is-booting`. Panel glass is its own layer (`.panel-glass`) so a frame can draw in while its title types.
+- **Idle** (same task, in view and not calm): rings 0.02 rad/s outer (alternating, faster inwards), globe 0.15 rad/s, wave,
+  scatter twinkle, scope/sector sweeps, orbits, two ticking numbers. ~0.8 ms script per frame (≤ 2.2 ms at 4× throttle).
+  `#hud.off` out of view pauses the scene's CSS animations. Calm: end state at once, no idle motion; calm switched on
+  mid-boot jumps everything to the end.
+
 ## Gotchas found along the way
 - SVG ids `gooA`/`gooB` belong to the player-button filters; the close-bubble split uses `blobA`/`blobB` + `blobGoo`.
 - `.cta` and `.wall-hint` are centred with `translateX(-50%)`; their pop animation (`ctaPop`) keeps that transform.
@@ -203,6 +228,7 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Map fills are always "everything above a line" (`fillLine`), which is what lets the knob and the green move as one.
 
 ## Round log (newest first, one line each)
+- Plan 5 (build): Systems HUD on Home — panels, glossy widgets, 6 s boot-up + idle motion, lazy chunk.
 - Plan 3 (build): cursor own-ground rule, nav-bar.jpg scrollbar, menu labels/fonts/no seam, one-piece page map — 190 tests.
 - Plan 2 (build): shell & navigation on `build/shell` — 163 tests; Motion 14.0.0; every task reviewed + final review.
 - 44: ribbons follow scroll again (0.3×) but freeze in Say hi; project close = resized fly frame (no squash/re-crop); About replaced
