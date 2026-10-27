@@ -1,0 +1,17 @@
+import { hud } from '../../../content/hud';
+import { Panel } from '../Panel';
+
+export function DataStream() {
+  return (
+    <Panel label="DATA_STREAM" area="stream">
+      <span className="hud-tag" aria-hidden="true">
+        IMPORT_DATA
+      </span>
+      <ol className="hud-code">
+        {hud.stream.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}

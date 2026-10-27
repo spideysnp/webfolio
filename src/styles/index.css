@@ -1131,3 +1131,433 @@ html.cur-off .cur-tag {
     opacity: 1;
   }
 }
+
+/* Systems HUD: frosted Aero glass panels on a 12-column grid over the scene.
+   At >= 1024 px the section is one window tall and the fixed 1440 x 900 frame is scaled to fit
+   (--hud-scale = min(1, w / 1440, h / 900), set by Hud); below, a single column in reading order. */
+@layer components {
+  .hud-section {
+    overflow: hidden;
+  }
+  .hud {
+    --hud-scale: 1;
+    --hud-mono: ui-monospace, Menlo, Consolas, monospace;
+    --hud-green: #3a9a12;
+    --hud-rim: rgba(140, 205, 250, 0.75);
+    position: relative;
+    width: 100%;
+    text-align: left;
+    color: var(--color-ink);
+    font-family: var(--hud-mono);
+  }
+  /* above the fixed #spiral ribbons (z 1), like other sections' content; the scene stays under them */
+  .hud-frame {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 76px 16px 48px;
+  }
+  @media (min-width: 1024px) {
+    .hud-section {
+      height: 100vh;
+    }
+    .hud {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    .hud-frame {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 1440px;
+      height: 900px;
+      padding: 48px 36px 44px;
+      transform: translate(-50%, -50%) scale(var(--hud-scale));
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      grid-template-rows: 76px 118px 58px 96px 1fr 74px 118px 56px;
+      grid-template-areas:
+        "title  title  title  title  title  title  title  .      .       badge badge badge"
+        "status status ring   ring   ring   ring   ring   trans  view    loc   loc   loc"
+        "lookup lookup ring   ring   ring   ring   ring   trans  sliders loc   loc   loc"
+        "lookup lookup ring   ring   ring   ring   ring   scope  force   loc   loc   loc"
+        "gps    gps    ring   ring   ring   ring   ring   scope  grid    srv   srv   tree"
+        "sector sector stream stream signal flow   flow   visual loss    diag  diag  diag"
+        "sector sector stream stream matrix flow   flow   visual loss    diag  diag  diag"
+        "wave   wave   wave   wave   wave   wave   wave   wave   wave    wave  wave  wave";
+      column-gap: 16px;
+      row-gap: 12px;
+    }
+    /* one-column panels: a tighter tab so the reference's long labels fit */
+    :is([data-boot="trans"], [data-boot="scope"], [data-boot="view"], [data-boot="sliders"], [data-boot="force"], [data-boot="grid"], [data-boot="tree"], [data-boot="signal"], [data-boot="matrix"], [data-boot="visual"], [data-boot="loss"]) > .panel-tab {
+      font-size: 9px;
+      letter-spacing: 0;
+    }
+  }
+
+  /* --- glass panel --- */
+  .panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 6px 7px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--hud-rim);
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow:
+      0 8px 22px rgba(0, 60, 120, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      inset 0 -6px 12px rgba(120, 200, 255, 0.18);
+    -webkit-backdrop-filter: blur(10px) saturate(1.3);
+    backdrop-filter: blur(10px) saturate(1.3);
+    font-size: 10px;
+    line-height: 1.3;
+    overflow: hidden;
+  }
+  /* gloss cap over the top 45% */
+  .panel::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 45%;
+    border-radius: 9px 9px 0 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0));
+    pointer-events: none;
+  }
+  .panel > * {
+    position: relative;
+  }
+  .panel-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    gap: 4px;
+  }
+  /* mono label tab with a thin rule and a small green block at its end */
+  .panel-tab {
+    display: block;
+    margin-bottom: 5px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid rgba(42, 143, 230, 0.35);
+    color: var(--color-sky1);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .panel-tab::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -2px;
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #45b417, var(--color-lime));
+  }
+  .panel-big .panel-tab {
+    font-family: var(--font-wide);
+    font-size: 20px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    color: var(--color-ink);
+  }
+  /* the reference's corner ticks, in sky blue */
+  .panel > .panel-tick {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-color: var(--color-sky1);
+    border-style: solid;
+    border-width: 0;
+    pointer-events: none;
+  }
+  .panel > .panel-tick-tl { left: 3px; top: 3px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 3px; }
+  .panel > .panel-tick-tr { right: 3px; top: 3px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 3px; }
+  .panel > .panel-tick-bl { left: 3px; bottom: 3px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 3px; }
+  .panel > .panel-tick-br { right: 3px; bottom: 3px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 3px; }
+  .hud .num {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* placeholder boxes for the graphic widgets (Task 4 mounts into these) */
+  .hud-widget {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    border: 1px dashed rgba(42, 143, 230, 0.25);
+    border-radius: 6px;
+  }
+  .hud-core,
+  .hud-wave {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* --- header --- */
+  .hud-title {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+  }
+  .hud-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+  }
+  .hud-title-text {
+    font-size: 40px;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--color-ink);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .hud-sub {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--color-sky1);
+  }
+  .hud-title-rule {
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #45b417, var(--color-lime) 40%, rgba(143, 224, 74, 0.35) 40%, rgba(143, 224, 74, 0.35));
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+  .hud-badge {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .hud-badge-plate {
+    position: relative;
+    padding: 4px 14px 2px;
+    border-radius: 8px;
+    border: 1px solid rgba(69, 180, 23, 0.85);
+    background: linear-gradient(180deg, #e2fac6 0%, var(--color-lime) 48%, #45b417 100%);
+    box-shadow:
+      0 6px 16px rgba(40, 110, 10, 0.25),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    font-size: 34px;
+    line-height: 1.1;
+    color: var(--color-ink);
+    overflow: hidden;
+  }
+  .hud-badge-plate::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    top: 2px;
+    height: 45%;
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0));
+    pointer-events: none;
+  }
+  .hud-badge-ruler {
+    display: block;
+    height: 10px;
+    background:
+      repeating-linear-gradient(90deg, var(--color-sky1) 0 1px, transparent 1px 22px) bottom / 100% 10px no-repeat,
+      repeating-linear-gradient(90deg, rgba(42, 143, 230, 0.6) 0 1px, transparent 1px 11px) bottom / 100% 5px no-repeat;
+  }
+
+  /* --- panel contents --- */
+  .hud-status {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hud-status li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hud-pill {
+    flex: 1;
+    padding: 2px 0 1px;
+    border-radius: 999px;
+    border: 1px solid rgba(69, 180, 23, 0.8);
+    background: linear-gradient(180deg, #ecfcd9 0%, #b9ee86 50%, #7fd23c 51%, #a8e870 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(40, 110, 10, 0.2);
+    color: #18500a;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.35em;
+    text-align: center;
+  }
+  .hud-pill.is-off {
+    border-color: rgba(214, 140, 30, 0.85);
+    background: linear-gradient(180deg, #fff3dc 0%, #ffd58c 50%, #f5b041 51%, #ffd27a 100%);
+    color: #6b3d00;
+  }
+  .hud-pill-n {
+    width: 16px;
+    border: 1px solid var(--color-sky1);
+    border-radius: 3px;
+    color: var(--color-sky1);
+    font-size: 10px;
+    text-align: center;
+  }
+  .hud-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  .hud-lookup th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .hud-lookup td.num {
+    padding-right: 8px;
+    color: var(--hud-green);
+  }
+  .hud-lookup tr {
+    line-height: 14.5px;
+  }
+  .hud-minibars {
+    width: 36%;
+    vertical-align: middle;
+  }
+  .hud-minibar {
+    display: block;
+    height: 3px;
+    margin: 1px 0;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #c6f39b, #45b417);
+  }
+  .hud-minibar + .hud-minibar {
+    background: linear-gradient(180deg, #bfe9ff, var(--color-sky1));
+  }
+  .hud-gps dt {
+    font-size: 8px;
+    letter-spacing: 0.1em;
+    color: var(--color-sky1);
+  }
+  .hud-gps dd {
+    margin-bottom: 3px;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .hud-tag {
+    align-self: flex-start;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #d9f7b8, var(--color-lime));
+    color: #18500a;
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+  .hud-code {
+    font-size: 9px;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .hud-signal {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    padding-right: 3px;
+    min-height: 0;
+  }
+  .hud-big {
+    font-size: 24px;
+    line-height: 1;
+    color: var(--hud-green);
+  }
+  .hud-matrix td {
+    padding: 2px 0;
+    border-bottom: 1px solid rgba(42, 143, 230, 0.2);
+    text-align: center;
+  }
+  .hud-flows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hud-flows > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 4px;
+  }
+  .hud-flows dd {
+    font-size: 17px;
+    line-height: 1.1;
+    color: var(--color-ink);
+  }
+  .hud-flows dt {
+    font-size: 8px;
+    color: var(--color-sky1);
+  }
+  .hud-log {
+    font-size: 8.5px;
+    line-height: 1.28;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .hud-log li:nth-child(5) {
+    background: rgba(95, 216, 255, 0.35);
+  }
+  .hud-force {
+    display: flex;
+    flex: 1;
+    gap: 4px;
+    min-height: 0;
+  }
+  .hud-force-nums {
+    font-size: 11px;
+    line-height: 1.12;
+    color: var(--hud-green);
+  }
+  .hud-caption {
+    display: flex;
+    justify-content: space-around;
+    font-size: 8px;
+    color: var(--color-sky1);
+  }
+
+  /* below 1024 px: one column, natural height; widgets get a box to fill, the title wraps */
+  @media (max-width: 1023.98px) {
+    .hud-widget {
+      min-height: 120px;
+    }
+    .hud-core .hud-widget {
+      min-height: 300px;
+    }
+    .hud-wave .hud-widget {
+      min-height: 48px;
+    }
+    .hud-title-text {
+      font-size: 22px;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+/* No backdrop blur: a near-solid glass so the text stays readable over the scene. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel {
+    background: rgba(240, 248, 255, 0.92);
+  }
+}

@@ -1,16 +1,17 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { layout } from '../engine/layout';
 import Hero from '../home/hero/Hero';
+import { Hud } from '../home/hud/Hud';
 
-/** A full-height section registered with the layout store under its id. */
-function Section({ id, className = '', style, children }: { id: string; className?: string; style?: CSSProperties; children: ReactNode }) {
+/** A full-height section registered with the layout store under its id; `bare` drops the centred-column layout. */
+function Section({ id, bare, className = '', style, children }: { id: string; bare?: boolean; className?: string; style?: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = ref.current;
     return el ? layout.register(id, el) : undefined;
   }, [id]);
   return (
-    <section ref={ref} id={id} aria-labelledby={`${id}-title`} className={`relative flex min-h-screen flex-col items-center justify-center px-6 text-center ${className}`} style={style}>
+    <section ref={ref} id={id} aria-labelledby={`${id}-title`} className={`relative ${bare ? '' : 'flex min-h-screen flex-col items-center justify-center px-6 text-center'} ${className}`} style={style}>
       {children}
     </section>
   );
@@ -33,10 +34,8 @@ export default function Home() {
       <Section id="hero">
         <Hero />
       </Section>
-      <Section id="hud" className="bg-gradient-to-b from-white to-sky3">
-        <h2 id="hud-title" className="font-display text-4xl font-semibold text-ink">
-          Systems
-        </h2>
+      <Section id="hud" bare className="hud-section">
+        <Hud />
       </Section>
       <Placeholder id="about" title="About" />
       <Placeholder id="pipeline" title="Pipeline" />
