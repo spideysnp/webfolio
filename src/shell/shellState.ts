@@ -14,6 +14,8 @@ export type ShellSnapshot = {
   menuCovering: boolean;
   /** Set by the menu before it navigates; consumed and cleared by useShownLocation. */
   skipNextFlood: boolean;
+  /** A bubble flood (page change) is running: the old page is still shown but on its way out. */
+  flooding: boolean;
 };
 
 const INITIAL: ShellSnapshot = Object.freeze({
@@ -21,6 +23,7 @@ const INITIAL: ShellSnapshot = Object.freeze({
   covered: false,
   menuCovering: false,
   skipNextFlood: false,
+  flooding: false,
 });
 
 let state: ShellSnapshot = INITIAL;

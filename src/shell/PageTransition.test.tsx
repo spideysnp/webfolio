@@ -91,6 +91,16 @@ it('swaps the page only once the flood covers the screen', () => {
   expect(onContact()).toBe(true);
 });
 
+it('flags the flood from its start to its end, so the old page can go quiet at once', () => {
+  renderAt('/');
+  expect(getShell().flooding).toBe(false);
+  go('/contact');
+  expect(getShell().flooding).toBe(true);
+  frame(1000);
+  frame(2131);
+  expect(getShell().flooding).toBe(false);
+});
+
 it('a second navigation during a flood ends on the last page, overlay cleared', () => {
   renderAt('/');
   go('/contact');

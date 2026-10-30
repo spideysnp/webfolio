@@ -81,6 +81,10 @@ export default function Contact() {
       </section>
       <Listen />
       <ResumeTip anchor={anchor} open={tip > 0} />
+      {/* always present and empty until a press, so screen readers announce the change; a new key re-announces a repeat press */}
+      <div role="status" className="sr-only">
+        {tip > 0 && <span key={tip}>{site.resumeNotice}</span>}
+      </div>
     </main>
   );
 }

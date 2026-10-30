@@ -11,11 +11,18 @@ import { sizeCanvas, sprite } from '../engine/canvas';
 import { addFrameTask } from '../engine/loop';
 import { layout } from '../engine/layout';
 import { withAudioContext } from '../engine/sfx';
-import { pageHidden } from '../shell/shellState';
+import { getShell, pageHidden, subscribeShell } from '../shell/shellState';
 import { createSynth, MUSIC_GAIN } from './synth';
 import { bassOf, idleLevels, shouldSpawn, SPOKES, spokeLevel } from './vizModel';
 
 type Bub = { x: number; y: number; vx: number; vy: number; r: number; life: number };
+
+/** Glide a gain to `v` in ~30 ms (no click). */
+function fadeTo(ac: AudioContext, node: GainNode, v: number) {
+  const t = ac.currentTime;
+  node.gain.cancelScheduledValues(t);
+  node.gain.setTargetAtTime(v, t, 0.01);
+}
 
 const orbSprite = () =>
   sprite('listen-orb', 64, (g, S) => {
@@ -50,14 +57,23 @@ export default function Listen() {
   const cvRef = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(false);
   /** The audio graph, built on the first Play and kept until the page goes. */
-  const audio = useRef<{ synth: ReturnType<typeof createSynth>; analyser: AnalyserNode; master: GainNode } | null>(null);
+  const audio = useRef<{ ac: AudioContext; synth: ReturnType<typeof createSynth>; analyser: AnalyserNode; master: GainNode } | null>(null);
   /** Bumped on unmount, so a context that arrives late doesn't start music on a page that has gone. */
   const alive = useRef(true);
 
+  /** Stop scheduling and fade out what is already ringing (the pad lasts 4.2 s); the shared context stays on for the pops. */
   const stop = () => {
-    audio.current?.synth.stop();
+    const a = audio.current;
+    if (a) {
+      a.synth.stop();
+      fadeTo(a.ac, a.master, 0);
+    }
     setPlaying(false);
   };
+  const stopRef = useRef(stop);
+  useEffect(() => {
+    stopRef.current = stop;
+  });
   const play = () => {
     withAudioContext((ac) => {
       if (!alive.current) return;
@@ -69,24 +85,35 @@ export default function Listen() {
         analyser.smoothingTimeConstant = 0.82;
         master.connect(analyser);
         analyser.connect(ac.destination);
-        audio.current = { synth: createSynth(ac, master), analyser, master };
+        audio.current = { ac, synth: createSynth(ac, master), analyser, master };
       }
-      audio.current.synth.start();
-      setPlaying(true);
+      const a = audio.current;
+      fadeTo(ac, a.master, MUSIC_GAIN);
+      a.synth.start();
+      // Only claim it is playing once the browser lets audio run (it can stay suspended without a fresh gesture).
+      const settle = () => {
+        if (!alive.current || audio.current !== a) return;
+        if (ac.state === 'running') setPlaying(true);
+        else a.synth.stop();
+      };
+      if (ac.state === 'running') settle();
+      else ac.resume().then(settle, () => a.synth.stop());
     });
   };
 
   useEffect(() => {
     alive.current = true;
     const onVis = () => {
-      if (document.hidden && audio.current?.synth.playing) {
-        audio.current.synth.stop();
-        setPlaying(false);
-      }
+      if (document.hidden && audio.current?.synth.playing) stopRef.current();
     };
     document.addEventListener('visibilitychange', onVis);
+    // a page change has started: go quiet now, not when the flood swaps the page ~0.4 s later
+    const offShell = subscribeShell(() => {
+      if (getShell().flooding && audio.current?.synth.playing) stopRef.current();
+    });
     return () => {
       alive.current = false;
+      offShell();
       document.removeEventListener('visibilitychange', onVis);
       if (audio.current) {
         audio.current.synth.stop();

@@ -45,7 +45,8 @@ it('the résumé tip is announced', () => {
   renderContact();
   const resume = screen.getByRole('button', { name: 'Résumé coming soon' });
   expect(resume).toHaveAttribute('data-cursor', 'résumé');
-  expect(screen.queryByText(site.resumeNotice)).not.toBeInTheDocument();
+  // the live region is there, empty, before the press: screen readers only announce changes to a region they know
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
   fireEvent.click(resume);
   expect(screen.getByRole('status')).toHaveTextContent(site.resumeNotice);
   act(() => vi.advanceTimersByTime(2600));
@@ -63,4 +64,16 @@ it('a second press keeps the tip up for a fresh 2.6 s', () => {
   expect(screen.getByRole('status')).toHaveTextContent(site.resumeNotice);
   act(() => vi.advanceTimersByTime(600));
   expect(screen.queryByText(site.resumeNotice)).not.toBeInTheDocument();
+});
+
+it('a repeat press is announced again', () => {
+  vi.useFakeTimers();
+  renderContact();
+  const resume = screen.getByRole('button', { name: 'Résumé coming soon' });
+  fireEvent.click(resume);
+  const first = screen.getByRole('status').firstElementChild;
+  fireEvent.click(resume);
+  const second = screen.getByRole('status').firstElementChild;
+  expect(second).not.toBeNull();
+  expect(second).not.toBe(first);
 });

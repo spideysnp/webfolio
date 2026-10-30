@@ -8,7 +8,7 @@ beforeEach(() => __resetForTests());
 
 describe('shellState', () => {
   it('starts with every flag off', () => {
-    expect(getShell()).toEqual({ menuOpen: false, covered: false, menuCovering: false, skipNextFlood: false });
+    expect(getShell()).toEqual({ menuOpen: false, covered: false, menuCovering: false, skipNextFlood: false, flooding: false });
   });
 
   it('notifies subscribers only when a value changes', () => {

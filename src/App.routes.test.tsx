@@ -58,7 +58,7 @@ it('/contact has the email, GitHub and LinkedIn links and the résumé notice', 
   expect(gh).toHaveAttribute('href', 'https://github.com/spideysnp');
   expect(gh).toHaveAttribute('rel', 'noopener noreferrer');
   expect(screen.getByRole('link', { name: /linkedin/i })).toHaveAttribute('href', 'https://www.linkedin.com/in/ciriloperez');
-  expect(screen.getByText("My résumé isn't uploaded yet. Check back soon!")).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent("My résumé isn't uploaded yet. Check back soon!");
 });
 
 it('marks the active top-bar link', () => {
