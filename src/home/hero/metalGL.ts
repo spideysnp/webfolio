@@ -10,6 +10,7 @@
  * off, metalCPU draws the same look on a 2D canvas (see createTitleRenderer).
  */
 
+import { runNow, runSliced } from '../../engine/slice';
 import type { Flow } from './liquidModel';
 
 export type MetalFrame = {
@@ -24,13 +25,19 @@ export type MetalFrame = {
 };
 
 export type MetalRenderer = {
-  /** Size the canvas to `w × h` CSS px and re-bake the letter field. */
+  /**
+   * Re-bake the letter field for `w × h` CSS px. The bake runs in slices over the next few frames;
+   * the canvas keeps its old picture (or stays empty) until it is done, then takes the new size
+   * and calls `ready`. Draws before that do nothing.
+   */
   resize(w: number, h: number): void;
   draw(f: MetalFrame): void;
   dispose(): void;
 };
 
 
+/** What a renderer tells the title: its first bake is done (draw now), or it can't draw at all. */
+export type MetalEvents = { ready?: () => void; lost?: () => void };
 
 /** Canvas resolution cap (same as every other canvas on the site). */
 const MAX_DPR = 1.5;
@@ -158,14 +165,6 @@ void main() {
   o = vec4(col * a + vec3(0.05, 0.08, 0.14) * sh * (1.0 - a), a + sh * (1.0 - a));
 }`;
 
-function shader(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader | null {
-  const s = gl.createShader(type);
-  if (!s) return null;
-  gl.shaderSource(s, src);
-  gl.compileShader(s);
-  return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
-}
-
 /** One box-blur pass of radius `r` along rows (step 1) or columns (step W), in place via `tmp`. */
 function boxPass(src: Float32Array, tmp: Float32Array, W: number, H: number, r: number, horizontal: boolean): void {
   const n = horizontal ? W : H, lines = horizontal ? H : W, step = horizontal ? 1 : W;
@@ -183,24 +182,31 @@ function boxPass(src: Float32Array, tmp: Float32Array, W: number, H: number, r: 
   src.set(tmp);
 }
 
-/** A Gaussian blur (σ px) of a W × H float image, as three box passes each way. */
-export function blurField(src: Float32Array, W: number, H: number, sigma: number): Float32Array {
+/** A Gaussian blur (σ px) of a W × H float image, as three box passes each way; yields after each pass. */
+export function* blurFieldSteps(src: Float32Array, W: number, H: number, sigma: number): Generator<void, Float32Array, void> {
   const out = Float32Array.from(src), tmp = new Float32Array(src.length);
   // box radius whose three passes match the Gaussian's spread
   const r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2));
   for (let k = 0; k < 3; k++) {
     boxPass(out, tmp, W, H, r, true);
+    yield;
     boxPass(out, tmp, W, H, r, false);
+    yield;
   }
   return out;
 }
 
+/** A Gaussian blur (σ px) of a W × H float image, all at once. */
+export const blurField = (src: Float32Array, W: number, H: number, sigma: number): Float32Array =>
+  runNow(blurFieldSteps(src, W, H, sigma));
+
 /**
  * The letters as a float field (y-up rows unless `yUp` is false, two channels per texel): r = the outline, lightly
  * blurred; g = a wide blur for the tube profile. Floats, not 8-bit: the wide blur changes
- * so little per pixel that 8-bit steps showed as ripples in the reflections.
+ * so little per pixel that 8-bit steps showed as ripples in the reflections. ~20–75 ms in all
+ * (more on a Retina screen), so it yields after each blur pass: run it with runSliced.
  */
-export function bakeField(name: string, font: string, W: number, H: number, yUp = true): Float32Array | null {
+export function* bakeFieldSteps(name: string, font: string, W: number, H: number, yUp = true): Generator<void, Float32Array | null, void> {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -221,8 +227,9 @@ export function bakeField(name: string, font: string, W: number, H: number, yUp 
   const px = g.getImageData(0, 0, W, H).data;
   const mask = new Float32Array(W * H);
   for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4 + 3] / 255;
-  const edge = blurField(mask, W, H, Math.max(1, W * EDGE_BLUR));
-  const tube = blurField(mask, W, H, Math.max(1, W * TUBE_BLUR));
+  yield;
+  const edge = yield* blurFieldSteps(mask, W, H, Math.max(1, W * EDGE_BLUR));
+  const tube = yield* blurFieldSteps(mask, W, H, Math.max(1, W * TUBE_BLUR));
   const out = new Float32Array(W * H * 2);
   for (let y = 0; y < H; y++) {
     const from = y * W, to = (yUp ? H - 1 - y : y) * W;
@@ -234,62 +241,127 @@ export function bakeField(name: string, font: string, W: number, H: number, yUp 
   return out;
 }
 
-/** A renderer for `canvas`, or null where WebGL2 isn't available (the page then shows plain text). */
-export function createMetal(canvas: HTMLCanvasElement, name: string, font: string): MetalRenderer | null {
+/** The letter field, baked all at once (see bakeFieldSteps). */
+export const bakeField = (name: string, font: string, W: number, H: number, yUp = true): Float32Array | null =>
+  runNow(bakeFieldSteps(name, font, W, H, yUp));
+
+/** KHR_parallel_shader_compile's query: true once the link has finished, without waiting for it. */
+const COMPLETION_STATUS_KHR = 0x91b1;
+
+/**
+ * A renderer for `canvas`, or null where WebGL2 isn't available (the title then tries metalCPU).
+ * The shader compiles and links in the background where the browser can (KHR_parallel_shader_compile),
+ * so creating the renderer never waits on the GPU; a link that fails later calls `lost`.
+ */
+export function createMetal(canvas: HTMLCanvasElement, name: string, font: string, events: MetalEvents = {}): MetalRenderer | null {
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
   if (!gl) return null;
-  const vs = shader(gl, gl.VERTEX_SHADER, VERT), fs = shader(gl, gl.FRAGMENT_SHADER, FRAG);
+  const vs = gl.createShader(gl.VERTEX_SHADER), fs = gl.createShader(gl.FRAGMENT_SHADER);
   const prog = gl.createProgram();
   if (!vs || !fs || !prog) return null;
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
+  for (const [sh, src] of [[vs, VERT], [fs, FRAG]] as const) {
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    gl.attachShader(prog, sh);
+  }
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
-  gl.useProgram(prog);
+  const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
 
-  const buf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(prog, 'p');
-  gl.enableVertexAttribArray(loc);
-  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  let disposed = false;
+  // set once the program has linked: the uniforms and textures it draws with
+  let live: {
+    tex: WebGLTexture | null;
+    flowTex: WebGLTexture | null;
+    buf: WebGLBuffer | null;
+    u: { res: WebGLUniformLocation | null; hole: WebGLUniformLocation | null; tilt: WebGLUniformLocation | null; t: WebGLUniformLocation | null; grid: WebGLUniformLocation | null };
+  } | null = null;
 
-  const tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const setup = () => {
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
-  const u = (n: string) => gl.getUniformLocation(prog, n);
-  const uRes = u('res'), uHole = u('hole'), uTilt = u('tilt'), uT = u('t'), uGrid = u('flowGrid');
-  gl.uniform1i(u('flow'), 1);
-  // the flow texture: a 1 × 1 zero until the liquid moves
-  const flowTex = gl.createTexture();
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, flowTex);
-  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
-    gl.texParameteri(gl.TEXTURE_2D, k, v);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array(2));
-  gl.activeTexture(gl.TEXTURE0);
-  gl.uniform3f(uGrid, 1, 1, 1e6);
-  let flowBuf = new Float32Array(0), flowAtRest = true;
-  gl.uniform1i(u('field'), 0);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    const u = (n: string) => gl.getUniformLocation(prog, n);
+    gl.uniform1i(u('flow'), 1);
+    // the flow texture: a 1 × 1 zero until the liquid moves
+    const flowTex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, flowTex);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+      gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array(2));
+    gl.activeTexture(gl.TEXTURE0);
+    const grid = u('flowGrid');
+    gl.uniform3f(grid, 1, 1, 1e6);
+    gl.uniform1i(u('field'), 0);
+    live = { tex, flowTex, buf, u: { res: u('res'), hole: u('hole'), tilt: u('tilt'), t: u('t'), grid } };
+  };
+
+  // the baked field waiting for the program (or the program waiting for its first field)
+  let baked: { W: number; H: number; f: Float32Array } | null = null;
+  let hasField = false;
+  const upload = () => {
+    if (!live || !baked) return;
+    const { W, H: Hh, f } = baked;
+    baked = null;
+    canvas.width = W;
+    canvas.height = Hh;
+    gl.viewport(0, 0, W, Hh);
+    gl.bindTexture(gl.TEXTURE_2D, live.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, W, Hh, 0, gl.RG, gl.FLOAT, f);
+    gl.uniform2f(live.u.res, W, Hh);
+    hasField = true;
+    events.ready?.();
+  };
+
+  // wait for the link a frame at a time, then check it once (only that check can wait on the GPU)
+  let linkRaf = 0;
+  const linked = () => {
+    linkRaf = 0;
+    if (disposed) return;
+    if (parallel && !gl.getProgramParameter(prog, COMPLETION_STATUS_KHR)) {
+      linkRaf = requestAnimationFrame(linked);
+      return;
+    }
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      events.lost?.();
+      return;
+    }
+    setup();
+    upload();
+  };
+  linkRaf = requestAnimationFrame(linked);
 
   let dpr = 1;
+  let cancelBake: (() => void) | null = null;
+  let flowBuf = new Float32Array(0), flowAtRest = true;
   return {
     resize(w, h) {
       dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
       const W = Math.max(1, Math.round(w * dpr)), Hh = Math.max(1, Math.round(h * dpr));
-      canvas.width = W;
-      canvas.height = Hh;
-      gl.viewport(0, 0, W, Hh);
-      const f = bakeField(name, font, W, Hh);
-      if (f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, W, Hh, 0, gl.RG, gl.FLOAT, f);
-      gl.uniform2f(uRes, W, Hh);
+      cancelBake?.();
+      cancelBake = runSliced(bakeFieldSteps(name, font, W, Hh), (f) => {
+        cancelBake = null;
+        if (!f || disposed) return;
+        baked = { W, H: Hh, f };
+        upload();
+      });
     },
     draw({ hole, flow, tilt, t }) {
-      gl.uniform3f(uHole, hole.x * dpr, hole.y * dpr, hole.r * dpr);
+      if (!live || !hasField) return;
+      const u = live.u;
+      gl.uniform3f(u.hole, hole.x * dpr, hole.y * dpr, hole.r * dpr);
       gl.activeTexture(gl.TEXTURE1);
       if (flow?.active) {
         const n = flow.cols * flow.rows;
@@ -299,24 +371,29 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
           flowBuf[i * 2 + 1] = flow.s[i * 4 + 1] * dpr;
         }
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, flow.cols, flow.rows, 0, gl.RG, gl.FLOAT, flowBuf);
-        gl.uniform3f(uGrid, flow.cols, flow.rows, flow.cell * dpr);
+        gl.uniform3f(u.grid, flow.cols, flow.rows, flow.cell * dpr);
         flowAtRest = false;
       } else if (!flowAtRest) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array(2));
-        gl.uniform3f(uGrid, 1, 1, 1e6);
+        gl.uniform3f(u.grid, 1, 1, 1e6);
         flowAtRest = true;
       }
       gl.activeTexture(gl.TEXTURE0);
-      gl.uniform2f(uTilt, tilt.x, tilt.y);
-      gl.uniform1f(uT, t);
+      gl.uniform2f(u.tilt, tilt.x, tilt.y);
+      gl.uniform1f(u.t, t);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     dispose() {
-      gl.deleteTexture(tex);
-      gl.deleteTexture(flowTex);
-      gl.deleteBuffer(buf);
+      disposed = true;
+      cancelBake?.();
+      if (linkRaf) cancelAnimationFrame(linkRaf);
+      if (live) {
+        gl.deleteTexture(live.tex);
+        gl.deleteTexture(live.flowTex);
+        gl.deleteBuffer(live.buf);
+      }
       gl.deleteProgram(prog);
       gl.deleteShader(vs);
       gl.deleteShader(fs);

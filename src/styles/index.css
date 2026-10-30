@@ -1044,8 +1044,17 @@ html.cur-off .cur-tag {
     animation-play-state: paused;
   }
   .h-title h1 {
+    position: relative;
     margin: 0;
     line-height: 0;
+  }
+  /* a small, soft first bake of the letters over the title until its real bake lands (LiquidTitle) */
+  .h-title .lt-preview {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
   }
   /* the liquid-metal letters (WebGL, metalGL.ts) */
   .h-title .lt-metal {

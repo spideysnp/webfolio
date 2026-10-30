@@ -8,7 +8,8 @@
  * resolution a band of rows per frame, so even a drag across the whole title stays smooth. No pointer tilt here.
  */
 import type { Flow } from './liquidModel';
-import { bakeField, type MetalFrame, type MetalRenderer } from './metalGL';
+import { runSliced } from '../../engine/slice';
+import { bakeFieldSteps, type MetalEvents, type MetalFrame, type MetalRenderer } from './metalGL';
 
 const sstep = (a: number, b: number, x: number) => {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -47,7 +48,7 @@ export function makeGap(hx: number, hy: number, r: number, t: number): (x: numbe
 }
 
 /** A renderer drawing on `canvas` with a 2D context, or null without one. */
-export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: string): MetalRenderer | null {
+export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: string, events: MetalEvents = {}): MetalRenderer | null {
   const g = canvas.getContext('2d');
   if (!g) return null;
   let W = 1, H = 1;
@@ -280,24 +281,48 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
     band();
   };
 
+  let cancelBake: (() => void) | null = null;
+  /** The current bake is done and on the canvas: draws may touch it. */
+  let shown = false;
+  /** Bake the letters for W × H, then shade the whole title a band of rows at a time (~45 ms in all), yielding in between. */
+  function* bakeAndShade(nW: number, nH: number): Generator<void, boolean, void> {
+    const f = yield* bakeFieldSteps(name, font, nW, nH, false);
+    if (!f) return false;
+    W = nW;
+    H = nH;
+    field = f;
+    hr = 0;
+    flow = null;
+    last = touched = pending = null;
+    pw = ph = 0;
+    img = g!.createImageData(W, H);
+    const rows = Math.max(4, Math.floor(SHARP_PER_FRAME / W));
+    for (let y = 0; y < H; y += rows) {
+      shade({ x0: 0, y0: y, x1: W, y1: Math.min(H, y + rows) });
+      yield;
+    }
+    return true;
+  }
+
   return {
     resize(w, h) {
-      W = Math.max(1, Math.round(w));
-      H = Math.max(1, Math.round(h));
-      canvas.width = W;
-      canvas.height = H;
-      field = bakeField(name, font, W, H, false);
-      img = g.createImageData(W, H);
-      hr = 0;
-      flow = null;
-      last = touched = pending = null;
+      const nW = Math.max(1, Math.round(w)), nH = Math.max(1, Math.round(h));
+      cancelBake?.();
+      // until the new field is baked and shaded the old picture stays and draws do nothing
+      shown = false;
       sharpJob++;
-      pw = ph = 0;
-      if (field) shade({ x0: 0, y0: 0, x1: W, y1: H });
-      g.putImageData(img, 0, 0);
+      cancelBake = runSliced(bakeAndShade(nW, nH), (ok) => {
+        cancelBake = null;
+        if (!ok || !img) return;
+        shown = true;
+        canvas.width = W;
+        canvas.height = H;
+        g.putImageData(img, 0, 0);
+        events.ready?.();
+      });
     },
     draw({ hole, flow: fl, t }: MetalFrame) {
-      if (!field || !img) return;
+      if (!shown || !field || !img) return;
       hx = hole.x; hy = hole.y; hr = hole.r; ht = t;
       flow = fl?.active ? fl : null;
       const now = liveBox();
@@ -327,6 +352,7 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
     },
     dispose() {
       sharpJob++;
+      cancelBake?.();
       field = null;
       img = null;
     },
