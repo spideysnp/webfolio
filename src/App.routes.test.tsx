@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from './App';
 import { site } from './content/site';
@@ -52,6 +52,7 @@ it('Home renders #hud between #hero and #about', () => {
 
 it('/contact has the email, GitHub and LinkedIn links and the résumé notice', () => {
   renderAt('/contact');
+  fireEvent.click(screen.getByRole('button', { name: /résumé/i }));
   expect(screen.getByRole('link', { name: /cperez60@uh\.edu/ })).toHaveAttribute('href', 'mailto:cperez60@uh.edu');
   const gh = screen.getByRole('link', { name: /github/i });
   expect(gh).toHaveAttribute('href', 'https://github.com/spideysnp');
