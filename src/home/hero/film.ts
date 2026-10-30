@@ -12,7 +12,8 @@ export function bakeFilm(): void {
   if (baking || root.style.getPropertyValue('--filmImg')) return;
   const c = document.createElement('canvas');
   c.width = c.height = S;
-  const g = c.getContext('2d');
+  // a CPU canvas: it is painted once and read back by toBlob, and a GPU one costs a blocking GPU set-up (~35 ms at load)
+  const g = c.getContext('2d', { willReadFrequently: true });
   if (!g || typeof c.toBlob !== 'function' || typeof g.createConicGradient !== 'function') return;
   const r = S / 2;
   const cg = g.createConicGradient(0, r, r);

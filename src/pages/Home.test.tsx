@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { setCalm } from '../engine/calm';
 import Home from './Home';
 
+// the hero schedules idle work of its own (the bubbles' film, the title); these tests are about the HUD
+vi.mock('../home/hero/Hero', () => ({ default: () => null }));
+
 type IOCallback = (entries: Partial<IntersectionObserverEntry>[]) => void;
 let observers: { cb: IOCallback; margin?: string; els: Element[] }[] = [];
 let idle: (() => void)[] = [];
