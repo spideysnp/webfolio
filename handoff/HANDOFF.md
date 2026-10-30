@@ -147,7 +147,15 @@ Last updated **2026-10-30**: Plans 1–5 are built and merged into local `main`.
   - What was fixed: bubbles jumped 22–32 px in one frame, now eased (2 px a frame push, riders ease on); HUD widgets
     stood still from their draw-in until the 6 s boot ended, and now idle as soon as they are drawn (`f5d82ad`).
   - Not confirmed after `f5d82ad`: the last measurement was throttled in a background window.
-  - Next: get a screen recording from the owner. Measure in a foreground Firefox via WebDriver BiDi: launch it with
+  - **Re-measured 2026-10-30 after `f5d82ad`, not reproduced.** Foreground Firefox 159 on the owner's Mac (M3, built-in
+    60 Hz display), dev server, temp profile with the owner's two non-default prefs (`webgl.disabled` and
+    `privacy.fingerprintingProtection`, read from their profile): hero 60 fps (p95 16.7 ms), bubbles median 1 px / max 3 px
+    a frame, no jumps over 6 px after the first 0.25 s; HUD boot 60 fps, screen changing every ~0.2 s from arrival to idle
+    (one ~0.2 s near-still moment at 2.5 s); reload with the HUD in view: boot starts ~0.5 s after load. Screenshots look
+    normal with fingerprinting protection on. To make Firefox frontmost: `osascript` "set frontmost of (first process whose
+    unix id is <pid>)"; `--new-instance` with `-width/-height`, ↓ key to land on the HUD.
+  - Next: the owner's screen recording (what "glitch" looks like, which page/scroll path, Firefox zoom level, extensions).
+    Measure in a foreground Firefox via WebDriver BiDi: launch it with
     `--remote-debugging-port 9333`, a temp profile with `user_pref("webgl.disabled", true)` and
     `user_pref("remote.active-protocols", 2)`, connect to `ws://127.0.0.1:9333/session`, then use `script.evaluate`.
     Record bubble positions and frame gaps per frame.

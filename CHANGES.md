@@ -60,8 +60,10 @@ numbers) and `docs/superpowers/plans/` (one plan per stage).
 
   Clean real-Firefox runs measured steady 60 fps on the hero (before the last fix), no slow frames through the HUD boot,
   and bubbles jumping 22–32 px in one frame, now eased (`f5d82ad`). The last measurement after that fix ran in a
-  background window and was throttled, so the fix is unconfirmed. Next step: a short screen recording (⌘⇧5) of
-  the glitch, then reproduce with `?nogl` (dev) and the WebDriver BiDi notes in HANDOFF.md.
+  background window and was throttled, so the fix was unconfirmed. Re-measured after it in a foreground Firefox with your
+  settings (WebGL off, fingerprinting protection on): steady 60 fps, no bubble jumps, no HUD stall, also after a reload,
+  so neither glitch reproduces here. Next step: a short screen recording (⌘⇧5) of the glitch, then reproduce with the
+  WebDriver BiDi notes in HANDOFF.md.
 - **Safari:** check that the first bubble pop has sound (the audio context starts just after the first click).
 - **WebGL-off title cost:** one reviewer measured 8.8 ms a frame on a slower machine (budget 8 ms); confirm in Firefox.
 - **Smaller items:** HUD placeholder height on phones (3800 px) must be re-measured when real data lands; globe continents are a
