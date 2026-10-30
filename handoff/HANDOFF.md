@@ -85,9 +85,11 @@ Read this first in a new chat. It records where the work stands as of **round 44
   wanted how water moves. CIRILO itself is centred in the hero (the
   subtitle hangs below it); the view tilts a little toward the pointer; the
   title bobs (`floaty`). It only draws while the gap or tilt moves (~1 ms per draw); idle it never draws. Where WebGL is
-  switched off (the owner's Firefox has `webgl.disabled`), `metalCPU.ts` draws the same look on a 2D canvas at 1×: one
-  full shade after each bake (~45 ms), then only the box the gap and the flow change (at ½–¼ resolution while moving, scaled up
-  smoothly so it is soft, never blocky; ~3.6 ms median, ≤ 16 ms), then a sharp pass a band of rows per frame once it settles; no tilt. With no canvas at all
+  switched off (the owner's Firefox has `webgl.disabled`), `metalCPU.ts` draws the same look on a 2D canvas at 1×: after
+  each bake the title at rest is shaded once with 2 × 2 samples per pixel (smooth edges and lines, in ~4 ms slices); while the
+  liquid moves, that rest image is warped through the flow at full resolution and the gap cut in with a darkened lip (~5 ms a
+  frame), over the box that changed; at rest everything it touched is copied back exactly. No tilt. Dev builds take `?nogl`
+  in the address (before the `#`) to force this path. With no canvas at all
   the name is plain text with a chrome gradient. Subtitle centred under it. The title fades as it nears the top
   (`clamp((top − sy − 70) / (vh × 0.22), 0, 1)`). Calm: no gap, tilt or bob. Tuning: `env()` in `metalGL.ts`.
 - **About** (pinned, 640vh; canvas `#aboutCv`, `drawAbout`): scroll-scrubbed build-up after justus-john.com's KI section, in Aero
@@ -210,6 +212,11 @@ Read this first in a new chat. It records where the work stands as of **round 44
   scatter twinkle, scope/sector sweeps, orbits, two ticking numbers. ~0.8 ms script per frame (≤ 2.2 ms at 4× throttle).
   `#hud.off` out of view pauses the scene's CSS animations. Calm: end state at once, no idle motion; calm switched on
   mid-boot jumps everything to the end; after the boot it puts the ticked numbers back. `aria-busy` on the HUD while booting.
+- **Firefox** (the owner's browser, WebGL off): it re-blurs every `backdrop-filter` panel whenever anything behind it moves
+  (the boot ran at ~17 fps). In Firefox only (`@supports (-moz-appearance: none)`, scoped to `.hud`): panels are frosted white
+  without the live blur, the scene's ribbons and rings stay still, and each widget is its own layer (`will-change`). Chrome and
+  Safari keep the real glass and the drifting scene. Measure Firefox with WebDriver BiDi (`--remote-debugging-port`, a temp
+  profile with `webgl.disabled`); numbers in `docs/notes/performance-rules.md`.
 
 ## Gotchas found along the way
 - SVG ids `gooA`/`gooB` belong to the player-button filters; the close-bubble split uses `blobA`/`blobB` + `blobGoo`.
@@ -219,8 +226,8 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - `vscale()` = min(vw/1440, vh/900) clamped 0.4–1.3: the cursor gaps and bubble sizes follow it.
 - Resizing: `liveResize` runs each frame while the window changes (all canvases re-sized, pipeline/tiles/Say hi rebuilt with seeded
   randoms so nothing jumps); `onResize` does the full rebuild 200 ms after it stops (smoke title shows as plain DOM text meanwhile).
-- Hero bubble rendering (round 40, for lag): each `.rb` is a fixed full-size element on its own layer (`will-change`,
-  `contain`); growth is a transform scale (`s.r / s.full`), never a width change. No mask except while popping (`.popping`), no
+- Hero bubble rendering (round 40, for lag): each `.rb` is a fixed full-size element on its own layer (`will-change`; no
+  `contain: paint` since 2026-10-30 — in Firefox it made every bubble re-rasterise each frame as its film turned); growth is a transform scale (`s.r / s.full`), never a width change. No mask except while popping (`.popping`), no
   blend modes; the rainbow film + swirls are baked once into `--filmImg` (a blob image) that the `::before` turns.
 - Cursor lock-on (`pickTarget`): item under the pointer, else keep the locked item while within 26px of it, else any clickable
   within ~18px (16 sample points). A real click while locked on but just outside the item is forwarded to it (capture listener).

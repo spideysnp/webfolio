@@ -55,8 +55,8 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
   let img: ImageData | null = null;
   /** The title at rest, premultiplied RGBA floats (0–1), shaded once per bake with 2 × 2 samples. */
   let rest: Float32Array | null = null;
-  /** The box the liquid changed last frame. */
-  let last: Box | null = null;
+  /** The box the liquid changed last frame, and everything it changed since it was last at rest. */
+  let last: Box | null = null, touched: Box | null = null;
   // the gap and the flow, for the pixels being shaded
   let hx = 0, hy = 0, hr = 0, ht = 0;
   let flow: Flow | null = null;
@@ -262,8 +262,8 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
   };
   const blit = (b: Box) => g.putImageData(img!, 0, 0, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
 
-  /** About this many pixels of the rest image shaded per slice (2 × 2 samples each: ~8 ms). */
-  const REST_PER_SLICE = 6000;
+  /** About this many pixels of the rest image shaded per slice (2 × 2 samples each: ~4 ms, under a slice's budget). */
+  const REST_PER_SLICE = 3000;
 
   let cancelBake: (() => void) | null = null;
   /** The current bake is done and on the canvas: draws may touch it. */
@@ -277,7 +277,7 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
     field = f;
     hr = 0;
     flow = null;
-    last = null;
+    last = touched = null;
     rest = new Float32Array(W * H * 4);
     img = g!.createImageData(W, H);
     const rows = Math.max(1, Math.floor(REST_PER_SLICE / W));
@@ -310,15 +310,23 @@ export function createMetalCPU(canvas: HTMLCanvasElement, name: string, font: st
       hx = hole.x; hy = hole.y; hr = hole.r; ht = t;
       flow = fl?.active ? fl : null;
       const now = liveBox();
-      // what changed: where the liquid was last frame and where it is now
-      const dirty = union(last, now);
-      last = now;
-      if (!dirty || dirty.x1 <= dirty.x0 || dirty.y1 <= dirty.y0) return;
       if (now) {
+        // what changed: where the liquid was last frame and where it is now
+        const dirty = union(last, now)!;
+        last = now;
+        touched = union(touched, now);
+        if (dirty.x1 <= dirty.x0 || dirty.y1 <= dirty.y0) return;
         warp(dirty);
-        // outside this frame's box but inside last frame's: back to rest
-      } else restore(dirty);
-      blit(dirty);
+        blit(dirty);
+        return;
+      }
+      // at rest again: put back everything the liquid touched since it last rested (the moving box
+      // shrinks as it settles, so last frame's box alone can leave a faint ring)
+      const back = union(touched, last);
+      last = touched = null;
+      if (!back || back.x1 <= back.x0 || back.y1 <= back.y0) return;
+      restore(back);
+      blit(back);
     },
     dispose() {
       cancelBake?.();

@@ -1341,8 +1341,6 @@ html.cur-off .cur-tag {
     flex: 1;
     min-width: 0;
     min-height: 0;
-    /* its own layer: a widget animating doesn't repaint the panel and the scene around it */
-    will-change: transform;
   }
   .hud-core,
   .hud-wave {
@@ -1682,14 +1680,19 @@ html.cur-off .cur-tag {
    ~15 fps there: in Firefox the panels are frosted white without the live blur, and the scene
    behind them stays still. Chrome and Safari keep the real glass and the drifting scene. */
 @supports (-moz-appearance: none) {
-  .panel > .panel-glass {
+  .hud .panel > .panel-glass {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: rgba(240, 248, 255, 0.8);
   }
-  .hud-ribbon,
-  .hud-ring {
+  .hud .hud-ribbon,
+  .hud .hud-ring {
     animation: none;
+  }
+  /* each widget on its own layer, so one animating doesn't repaint the panel and scene around it
+     (Firefox only: Chrome keeps such layers' raster scale, so widgets could stay soft after a resize) */
+  .hud .hud-widget {
+    will-change: transform;
   }
 }
 
