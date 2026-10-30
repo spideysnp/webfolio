@@ -1,6 +1,7 @@
 # Webfolio handoff
 
-Read this first in a new chat. It records where the work stands as of **round 44** (`aero-page-v44.html`).
+Read this first in a new chat, then `CHANGES.md` (root) for the short list of what is done and still to do.
+Last updated **2026-10-30**: Plans 1–5 are built and merged into local `main`.
 
 ## The project
 - Personal portfolio for **Cirilo** (data engineering & cybersecurity). GitHub repo `webfolio`, to be hosted on GitHub Pages at `/webfolio/`.
@@ -10,14 +11,18 @@ Read this first in a new chat. It records where the work stands as of **round 44
   motion reference (menu, cursor frames, page map); unbelievablycrap.com for the project grid.
 - **Fonts:** Fredoka (name/headings) + Nunito (body).
 - Performance rules for the real build: `docs/notes/performance-rules.md`.
-- **Status:** mockup finished (round 44). Real build: Plan 1 (foundation) merged into local `main`; Plan 2 (shell &
-  navigation: jelly nav pill, menu + page map, framed cursor, Aero scrollbar, bubble-flood page transition with sound,
-  keyboard stops, section glides) done on local branch `build/shell`; Plan 3 (quick fixes) on `build/quick-fixes`; Plan 4
-  (Hero: bubbles, sun + light leak, centred liquid-metal title, aurora ribbons) on `build/hero`
-  (`docs/superpowers/plans/2026-10-23-hero.md`). Nothing is pushed to GitHub (owner's rule).
-  Plan 5 (the Systems HUD on Home, see "Plan 5 (HUD)" below) on `build/hud`
-  (`docs/superpowers/plans/2026-10-26-hud.md`).
-  `npm run dev` → http://localhost:5173/webfolio/.
+- **Status (2026-10-30):** mockup finished (round 44); the real build has Plans 1–5 merged into local `main`, with no other
+  branches. The plans are in `docs/superpowers/plans/`:
+  - foundation;
+  - shell & navigation;
+  - quick fixes;
+  - Hero (bubbles, sun + light leak, chrome liquid title, aurora ribbons);
+  - the Systems HUD on Home plus a performance pass.
+
+  Nothing is pushed to GitHub (owner's rule). Running it: `npm run dev` → http://localhost:5173/webfolio/ (dev only: add
+  `?nogl` before the `#` to force the WebGL-off title path, as in the owner's Firefox).
+  **Fix later:** in the owner's Firefox (WebGL off) the bubbles still glitch and the HUD pauses ~2 s after loading; see
+  "Known issues (fix later)" below. Next: About, Pipeline, Say hi, Projects, Contact (order and details in `CHANGES.md`).
 
 ## Owner's details (already in the mockup)
 - Name **Cirilo** (hero shows `CIRILO`). Subtitle: `DATA ENGINEERING & CYBERSECURITY · BUILDING INTELLIGENCE FOR THE PHYSICAL WORLD`.
@@ -118,11 +123,36 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Links (email, GitHub, LinkedIn, résumé notice) + Aero audio visualizer (placeholder synth loop).
 
 ## Next / open
-- Round 44 was the last mockup round: next step is the real build (Vite + React + TS + Tailwind + Motion + Recharts/D3,
-  GitHub Actions to Pages; React Router only if needed; R3F optional). Plan 1 of 8 (foundation + deploy): `docs/superpowers/plans/2026-10-18-foundation-and-deploy.md`.
-- User to check v34/v35 (screenshots before round 34 were of v32 because the old preview server kept serving it).
-- Projects: what the full-screen project view contains. Contact page polish. Real project data and images.
-- Then: write the design doc and implementation plan, move to the React build.
+- Remaining plans, in order:
+  - **About:** ML graphic with step anchors, per `new-refs/ml-graphic`.
+  - **Pipeline:** 5-button play bar, per `new-refs/pics/play-buttons.jpg`.
+  - **Say hi:** port without the readout or hint.
+  - **Projects:** aqua-lamp background with fish, left/right only, screen overlay, and the project view per the marked layout.
+  - **Contact:** soundtrack (synth placeholder).
+
+  Then: HUD interaction plus the v3 data source; the real fonts if bought; deploy when the owner says so.
+- The mockup (`scripts/preview.sh`, v44) is still the source for About, Pipeline, Say hi and Projects; keep it.
+- Leftovers outside git that can be deleted by hand (commands in `CHANGES.md`):
+  - old mockup sessions;
+  - rounds v9–v43;
+  - `dist/`.
+
+  The assistant was not allowed to delete them.
+
+## Known issues (fix later)
+- **Owner's Firefox (WebGL off), reported 2026-10-30:** the bubbles still glitch, and the HUD looks paused for ~2 s after it
+  loads.
+  - What was measured: a real Firefox window ran the hero at a steady 60 fps (before the last fix) with no slow frames
+    through the HUD boot.
+  - What was fixed: bubbles jumped 22–32 px in one frame, now eased (2 px a frame push, riders ease on); HUD widgets
+    stood still from their draw-in until the 6 s boot ended, and now idle as soon as they are drawn (`f5d82ad`).
+  - Not confirmed after `f5d82ad`: the last measurement was throttled in a background window.
+  - Next: get a screen recording from the owner. Measure in a foreground Firefox via WebDriver BiDi: launch it with
+    `--remote-debugging-port 9333`, a temp profile with `user_pref("webgl.disabled", true)` and
+    `user_pref("remote.active-protocols", 2)`, connect to `ws://127.0.0.1:9333/session`, then use `script.evaluate`.
+    Record bubble positions and frame gaps per frame.
+- **Safari:** check that the first pop has sound (the AudioContext is created just after the first click).
+- **WebGL-off title cost:** ~5 ms a frame here, 8.8 ms on a slower machine (budget 8): confirm on the owner's machine.
 
 ## How the user works
 - Gives feedback in long voice-typed messages plus many screenshots; wants exact visual matches to references; iterates page by page.
@@ -240,6 +270,7 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Map fills are always "everything above a line" (`fillLine`), which is what lets the knob and the green move as one.
 
 ## Round log (newest first, one line each)
+- 2026-10-30: Firefox follow-ups (bubbles no `contain`, HUD no live blur in Firefox, sharp CPU title, widgets idle once drawn, eased bubble bumps); unused images removed; `CHANGES.md` added; everything merged into local `main`. Firefox glitches marked fix-later.
 - Plan 5 (build): Systems HUD on Home — panels, glossy widgets, 6 s boot-up + idle motion, lazy chunk.
 - Plan 3 (build): cursor own-ground rule, nav-bar.jpg scrollbar, menu labels/fonts/no seam, one-piece page map — 190 tests.
 - Plan 2 (build): shell & navigation on `build/shell` — 163 tests; Motion 14.0.0; every task reviewed + final review.
