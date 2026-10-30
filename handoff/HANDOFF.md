@@ -208,7 +208,8 @@ Read this first in a new chat. It records where the work stands as of **round 44
   scatter 3800. One frame task writes `--p` / text / widget `setT` only on change; React renders at t = 0 and at the end.
   DOM hooks: `data-boot` (panels and timed parts), `data-row`, `data-type`, `data-count`, `data-tick`. CSS draws the parts in
   only while `.hud.is-booting`. Panel glass is its own layer (`.panel-glass`) so a frame can draw in while its title types.
-- **Idle** (same task, in view and not calm): rings 0.02 rad/s outer (alternating, faster inwards), globe 0.15 rad/s, wave,
+- **Idle** (same task, in view and not calm; each widget starts its idle motion the moment its own draw-in ends, e.g. the
+  rings at 2.4 s, so nothing stands still like a picture until the 6 s boot is over): rings 0.02 rad/s outer (alternating, faster inwards), globe 0.15 rad/s, wave,
   scatter twinkle, scope/sector sweeps, orbits, two ticking numbers. ~0.8 ms script per frame (≤ 2.2 ms at 4× throttle).
   `#hud.off` out of view pauses the scene's CSS animations. Calm: end state at once, no idle motion; calm switched on
   mid-boot jumps everything to the end; after the boot it puts the ticked numbers back. `aria-busy` on the HUD while booting.
@@ -227,7 +228,9 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Resizing: `liveResize` runs each frame while the window changes (all canvases re-sized, pipeline/tiles/Say hi rebuilt with seeded
   randoms so nothing jumps); `onResize` does the full rebuild 200 ms after it stops (smoke title shows as plain DOM text meanwhile).
 - Hero bubble rendering (round 40, for lag): each `.rb` is a fixed full-size element on its own layer (`will-change`; no
-  `contain: paint` since 2026-10-30 — in Firefox it made every bubble re-rasterise each frame as its film turned); growth is a transform scale (`s.r / s.full`), never a width change. No mask except while popping (`.popping`), no
+  `contain: paint` since 2026-10-30 — in Firefox it made every bubble re-rasterise each frame as its film turned); growth is a transform scale (`s.r / s.full`), never a width change. Bumps push
+  overlapping bubbles apart by at most 2 px a frame, and a bubble that sticks eases onto its host's surface (0.15 a
+  frame): the owner saw 22–32 px one-frame jumps as glitches (2026-10-30). No mask except while popping (`.popping`), no
   blend modes; the rainbow film + swirls are baked once into `--filmImg` (a blob image) that the `::before` turns.
 - Cursor lock-on (`pickTarget`): item under the pointer, else keep the locked item while within 26px of it, else any clickable
   within ~18px (16 sample points). A real click while locked on but just outside the item is forwarded to it (capture listener).

@@ -1,6 +1,11 @@
-import { BOOT_MS, TIMELINE, countUp, frameStart, progress, raw, rowProgress, typed, visibleFraction } from './boot';
+import { BOOT_MS, TIMELINE, bootEnd, countUp, frameStart, progress, raw, rowProgress, typed, visibleFraction } from './boot';
 
 describe('boot timeline', () => {
+  it('bootEnd is when an entry has drawn in', () => {
+    expect(bootEnd('ring')).toBe(2400);
+    expect(bootEnd('scatter')).toBe(5200);
+  });
+
   it('follows the reference boot order with the planned times', () => {
     const at = Object.fromEntries(TIMELINE.map((e) => [e.id, [e.start, e.dur]]));
     expect(BOOT_MS).toBe(6000);

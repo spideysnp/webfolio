@@ -243,6 +243,15 @@ describe('Hud boot', () => {
     expect(title()).not.toBe('');
   });
 
+  it('the rings start turning as soon as they are drawn, not when the whole boot ends', () => {
+    mount();
+    scrollTo(1000);
+    run(2600); // the ring finishes drawing in at 2400 ms; the boot runs to 6000 ms
+    const s0 = spins();
+    run(800);
+    expect(spins()).not.toEqual(s0);
+  });
+
   it('idles after the boot: rings turn, two lookup numbers tick every 2 s, only in view', () => {
     mount();
     scrollTo(1000);

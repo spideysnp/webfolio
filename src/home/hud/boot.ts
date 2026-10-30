@@ -45,6 +45,12 @@ export const TICK_ROWS: readonly number[] = [1, 5];
 
 const lin = (ms: number, start: number, dur: number) => clamp01((ms - start) / dur);
 
+/** When an entry has finished drawing in (ms from the boot's start); 0 for an unknown id. */
+export function bootEnd(id: BootId): number {
+  const e = BY_ID.get(id);
+  return e ? e.start + e.dur : 0;
+}
+
 /** Linear 0..1 progress of an entry (widgets take this: they ease their own stages). */
 export function raw(id: BootId, ms: number): number {
   const e = BY_ID.get(id);

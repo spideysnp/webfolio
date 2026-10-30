@@ -5,7 +5,8 @@
  * is covered, and runs to BOOT_MS. Each frame it writes `--p` (0..1, two decimals, only on change)
  * on the timed elements, the typed / counted text of the text elements, and `setT` on the widget
  * handles. React renders twice: at t = 0 and once at the end (`done`).
- * Idle (after the boot, in view, not calm): the widgets' idle motion and two ticking table numbers.
+ * Idle (in view, not calm): each widget's idle motion from the moment its own draw-in ends (so
+ * nothing stands still once drawn), and two ticking table numbers after the boot.
  * Calm: everything jumps to its end state at once; no idle motion.
  *
  * The DOM hooks it reads (set by the panels):
@@ -20,7 +21,7 @@ import { isCalm, useCalm } from '../../engine/calm';
 import { addFrameTask } from '../../engine/loop';
 import { inViewOf, layout } from '../../engine/layout';
 import { pageHidden } from '../../shell/shellState';
-import { BOOT_MS, LEFT_PANELS, TIMELINE, countUp, frameProgress, progress, raw, rowProgress, typed, visibleFraction, type BootId } from './boot';
+import { BOOT_MS, LEFT_PANELS, TIMELINE, bootEnd, countUp, frameProgress, progress, raw, rowProgress, typed, visibleFraction, type BootId } from './boot';
 import type { WidgetHandle } from './widgets/handle';
 
 /** The timeline entries that drive widgets. */
@@ -184,6 +185,13 @@ export function useBoot(root: RefObject<HTMLElement | null>) {
 
     if (!c.done) paint(0);
 
+    /** Idle motion for every widget whose draw-in has ended by `ms` (boot time), timed from that end. */
+    const idleFrom = (ms: number) => {
+      for (const [h, id] of handles.current) {
+        const end = bootEnd(id);
+        if (ms >= end) h.idle(ms - end);
+      }
+    };
     let off = section?.classList.contains('off') ?? false;
     const stop = addFrameTask({
       write: (_t, dt) => {
@@ -203,11 +211,14 @@ export function useBoot(root: RefObject<HTMLElement | null>) {
           }
           c.ms = Math.min(BOOT_MS, c.ms + dt);
           paint(c.ms);
+          // each widget moves on as soon as its own draw-in ends, not when the whole boot does
+          // (otherwise the rings, done at 2.4 s, would stand still like a picture until 6 s)
+          idleFrom(c.ms);
           if (c.ms >= BOOT_MS) finish.current();
           return;
         }
         c.idleMs += dt;
-        for (const h of handles.current.keys()) h.idle(c.idleMs);
+        idleFrom(BOOT_MS + c.idleMs);
         tick(c.idleMs);
       },
     });

@@ -11,6 +11,11 @@ export { vscale };
 /** Smaller bubbles on small windows. */
 export const bubScale = (vw: number, vh: number): number => clamp(vscale(vw, vh), 0.5, 1.15);
 
+/** Most a bump pushes two bubbles apart in one frame, px (the rest follows on later frames). */
+const PUSH_STEP = 2;
+/** How fast a bubble that sticks settles onto its host's surface, per frame. */
+const RIDE_EASE = 0.15;
+
 export const HERO_BUBBLES = 36;
 const STICK_SMALL = 0.42;
 const STICK_SMALL_CHANCE = 0.2;
@@ -38,7 +43,9 @@ export type BubbleState = {
   wob: number;
   host: BubbleState | null;
   relA: number;
+  /** A rider's distance from its host's centre, easing toward `relT` (so it settles on, never snaps). */
   relD: number;
+  relT: number;
   drift: number;
   /** ms timestamp a rider lets go. */
   until: number;
@@ -68,14 +75,16 @@ export function spawn(id: number, W: number, H: number, k: number, initial: bool
     rise: 0.6 + rand() * 0.7,
     ph: rand() * 6,
     sq: 0, ang: 0, wob: 0,
-    host: null, relA: 0, relD: 0, drift: 0, until: 0, gone: false,
+    host: null, relA: 0, relD: 0, relT: 0, drift: 0, until: 0, gone: false,
   };
 }
 
 function stick(small: BubbleState, big: BubbleState, depth: number, t: number, rand: () => number): void {
   small.host = big;
   small.relA = Math.atan2(small.y - big.y, small.x - big.x);
-  small.relD = depth;
+  // start where it is and settle onto the surface over a few frames
+  small.relD = Math.hypot(small.x - big.x, small.y - big.y);
+  small.relT = depth;
   small.drift = (rand() - 0.5) * 0.004;
   small.until = t + 7000 + rand() * 11000;
   small.wob = 1;
@@ -141,10 +150,13 @@ export function step(bubs: BubbleState[], world: World, touching: Set<string>): 
           }
         }
         const nx = ddx / d, ny = ddy / d, overlap = min - d, ma = a.r * a.r, mc = c.r * c.r, tot = ma + mc;
-        a.x -= nx * overlap * (mc / tot);
-        a.y -= ny * overlap * (mc / tot);
-        c.x += nx * overlap * (ma / tot);
-        c.y += ny * overlap * (ma / tot);
+        // push apart by at most PUSH_STEP a frame: a deep overlap (one that wrapped in on top of
+        // another) eases apart over a few frames instead of jumping
+        const push = Math.min(overlap, PUSH_STEP);
+        a.x -= nx * push * (mc / tot);
+        a.y -= ny * push * (mc / tot);
+        c.x += nx * push * (ma / tot);
+        c.y += ny * push * (ma / tot);
         const rel = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
         if (rel < 0) {
           const imp = -rel * 1.25;
@@ -192,6 +204,7 @@ export function step(bubs: BubbleState[], world: World, touching: Set<string>): 
     if (s.host) {
       const h = s.host;
       s.relA += s.drift;
+      s.relD += (s.relT - s.relD) * RIDE_EASE;
       s.x = h.x + Math.cos(s.relA) * s.relD;
       s.y = h.y + Math.sin(s.relA) * s.relD;
       s.vx = h.vx;
