@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Listen from '../contact/Listen';
 import ResumeTip from '../contact/ResumeTip';
 import { site } from '../content/site';
 
@@ -31,10 +32,6 @@ const LINKS = [
   { label: 'GitHub', handle: '@spideysnp', href: site.github, cursor: 'github', external: true },
   { label: 'LinkedIn', handle: '/in/ciriloperez', href: site.linkedin, cursor: 'linkedin', external: true },
 ] as const;
-
-function Listen() {
-  return <section id="listen" />;
-}
 
 export default function Contact() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);

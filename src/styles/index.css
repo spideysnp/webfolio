@@ -1856,3 +1856,59 @@ html.cur-off .cur-tag {
     }
   }
 }
+
+/* Contact (mockup v44 #listen): the soundtrack screen; the canvas draws the ring, the orb and the bubbles. */
+@layer components {
+  #listen {
+    position: relative;
+    height: 100vh;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 50% 115%, rgba(143, 224, 74, 0.35), transparent 55%),
+      linear-gradient(180deg, #bfe6ff, var(--color-sky1) 55%, #0d4f96);
+  }
+  .listen-viz {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+  }
+  .listen-head {
+    position: absolute;
+    left: 8vw;
+    top: 9vh;
+    z-index: 3;
+    color: #fff;
+    text-shadow: 0 1px 4px rgba(0, 60, 120, 0.4);
+  }
+  .listen-head .eyebrow {
+    color: #e6fbff;
+  }
+  .listen-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(34px, 4.6vw, 70px);
+  }
+  .listen-play {
+    position: absolute;
+    left: 50%;
+    bottom: 8vh;
+    transform: translateX(-50%);
+    z-index: 3;
+    padding: 14px 30px;
+    border-radius: 999px;
+    font: 700 16px var(--font-body);
+    color: var(--color-ink);
+  }
+  .listen-note {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 3vh;
+    z-index: 3;
+    text-align: center;
+    color: #fff;
+    font-size: 12px;
+    opacity: 0.85;
+  }
+}
