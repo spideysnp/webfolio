@@ -72,3 +72,42 @@ The first second after load can dip while fonts and images arrive. That is warm-
 - Moving canvas drawing into a Web Worker (`OffscreenCanvas`). A big rewrite. Skip unless a section proves slow.
 - `backdrop-filter` stays, because the frosted glass is the Frutiger Aero look. Use it on a few small
   pieces (top bar, cards), never on large areas or many elements.
+
+## Measured after the HUD (plan 5, task 6)
+
+Production build (`npm run build && npx vite preview --port 4173`), Home at 1440 × 900, DPR 2 (canvases capped at 1.5),
+headless Chrome for Testing 151 on an Apple M3, CPU not throttled. Repeat with `node scripts/perf-check.mjs`
+(add `--no-webgl` for the CPU title, `--profile` for the busiest functions, `--shots <dir>` for title screenshots,
+`--sizes` for JS sizes). "Before" is e2afe3d (the HUD finished, before this pass).
+
+| Budget | Before | After |
+|---|---|---|
+| Long tasks, navigation → hero interactive (≤ 50 ms) | GPU 115–121 ms; WebGL off 99 + 62 ms | none (both) |
+| First bubble motion after first paint (≤ 100 ms) | 32–45 ms (the start-up task froze ~40 ms of it) | already moving when first paint is reported |
+| Longest frame gap, first 2 s after first paint (≤ 50 ms) | GPU 42 ms; WebGL off 50 ms | GPU 17–25 ms; WebGL off 18–33 ms |
+| Title visible | after its bake (~120 ms task) | soft preview from the first frames, real title at ~250 ms |
+| Initial JS gzip (≤ before plan 5 + 10 kB) | 118.0 KiB at b29fc74 | 120.0 KiB (+2.0); HUD chunk 13.8 KiB, lazy |
+| Scroll Home top → bottom (≤ 5 % dropped, none > 50 ms) | 0.3 %; WebGL off one 250 ms frame | 0.3 %, max 33 ms (both) |
+| Idle HUD script per frame (≤ 4 ms) | 0.8 ms (3.4 ms main thread in all) | 0.8 ms (3.4–3.5 ms main thread) |
+| Title stirred, GPU (≤ 4 ms/frame) | ~0.1 ms own, 0.8 ms all frame script | ~0.1 ms own, 1.0 ms all |
+| Title stirred, WebGL off (≤ 8 ms/frame) | 19.9 ms median, 24.4 max (frames dropped) | 4.9 ms median, 5.6 p95, 8.3 max (all frame script) |
+| Pointer handlers (≤ 16 ms) | ≤ 0.2 ms | ≤ 0.2 ms |
+| First bubble press | 76–90 ms (first `new AudioContext()`) | unchanged (see below) |
+
+What changed:
+- The CPU title's gap takes no trig per pixel, and a coarse shade fills its flow and gap on its own coarse grid.
+- The title's letter bake and the CPU title's first full shade run in ~6 ms slices (`engine/slice.ts`);
+  the shader links in the background (KHR_parallel_shader_compile).
+- The page's first WebGL context costs 55–80 ms of main thread while the hero's first frames draw (~5 ms on an
+  idle page). A throw-away worker now creates it first (`glWarmup.ts`); the title's own context then takes ~3 ms.
+- A small CPU preview of the letters (a third of the size, stretched) stands in until the real bake lands.
+- The bubbles' film is painted when idle, on a `willReadFrequently` (CPU) canvas: a GPU canvas cost a blocking set-up.
+
+Still open:
+- The first press anywhere creates the AudioContext (`engine/sfx.ts`), 72–90 ms in headless Chrome, so the first
+  bubble pop's handler is over budget once. Later presses are ~0 ms. A fix would create the context in a task after
+  the press's first frame, so the pop's first frame paints before the stall.
+- Event Timing shows pointerover/out at 56–72 ms to the next paint with handlers ≤ 0.2 ms and frames at 16.7 ms:
+  that is headless Chrome's presentation latency, not page work. Check in a real browser before acting on it.
+- `--cpu 4` throttling did not stick reliably in this Chrome build (check `calibMs` in the output), so there are no
+  trusted 4× numbers. Firefox (the owner's WebGL-off browser) was not measured; its CPU path should match the `--no-webgl` figures.
