@@ -309,11 +309,13 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
   };
 
   // the baked field waiting for the program (or the program waiting for its first field)
-  let baked: { W: number; H: number; f: Float32Array } | null = null;
+  let baked: { W: number; H: number; f: Float32Array; dpr: number } | null = null;
   let hasField = false;
   const upload = () => {
     if (!live || !baked) return;
     const { W, H: Hh, f } = baked;
+    // the DPR this field was baked for applies from the frame it lands, not from the resize call
+    dpr = baked.dpr;
     baked = null;
     canvas.width = W;
     canvas.height = Hh;
@@ -348,13 +350,13 @@ export function createMetal(canvas: HTMLCanvasElement, name: string, font: strin
   let flowBuf = new Float32Array(0), flowAtRest = true;
   return {
     resize(w, h) {
-      dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
-      const W = Math.max(1, Math.round(w * dpr)), Hh = Math.max(1, Math.round(h * dpr));
+      const d = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+      const W = Math.max(1, Math.round(w * d)), Hh = Math.max(1, Math.round(h * d));
       cancelBake?.();
       cancelBake = runSliced(bakeFieldSteps(name, font, W, Hh), (f) => {
         cancelBake = null;
         if (!f || disposed) return;
-        baked = { W, H: Hh, f };
+        baked = { W, H: Hh, f, dpr: d };
         upload();
       });
     },

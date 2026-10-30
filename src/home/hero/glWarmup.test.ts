@@ -1,9 +1,22 @@
 import { __resetForTests, warmWebGL } from './glWarmup';
 
+/** jsdom has no blob URLs: give URL the two statics for the test, restored afterwards. */
+function stubBlobUrls() {
+  if (!('createObjectURL' in URL)) Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: () => '' });
+  if (!('revokeObjectURL' in URL)) Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: () => {} });
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:warm');
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+}
+const hadCreate = 'createObjectURL' in URL, hadRevoke = 'revokeObjectURL' in URL;
+
 afterEach(() => {
   __resetForTests();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
+  // drop the statics this file added, so nothing leaks to later tests
+  if (!hadCreate) delete (URL as { createObjectURL?: unknown }).createObjectURL;
+  if (!hadRevoke) delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL;
 });
 
 it('resolves at once where there is nothing to warm (no OffscreenCanvas)', async () => {
@@ -15,7 +28,7 @@ it('creates the context in a worker, and resolves (and ends the worker) when it 
   const terminate = vi.fn();
   const workers: { onmessage: (() => void) | null }[] = [];
   vi.stubGlobal('OffscreenCanvas', class {});
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:warm', revokeObjectURL: () => {} }));
+  stubBlobUrls();
   vi.stubGlobal(
     'Worker',
     class {
@@ -42,7 +55,7 @@ it('creates the context in a worker, and resolves (and ends the worker) when it 
 it('never waits longer than its timeout', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('OffscreenCanvas', class {});
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:warm', revokeObjectURL: () => {} }));
+  stubBlobUrls();
   vi.stubGlobal('Worker', class { onmessage = null; onerror = null; terminate() {} });
   const p = warmWebGL(500);
   vi.advanceTimersByTime(500);

@@ -11,7 +11,7 @@ const WORKER_SRC =
 
 let warm: Promise<void> | null = null;
 
-export function warmWebGL(timeout = 2000): Promise<void> {
+export function warmWebGL(timeout = 500): Promise<void> {
   if (warm) return warm;
   warm = new Promise<void>((resolve) => {
     if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function' || typeof URL.createObjectURL !== 'function') {

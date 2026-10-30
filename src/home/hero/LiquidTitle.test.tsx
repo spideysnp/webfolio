@@ -123,8 +123,12 @@ it('a GPU program that fails to link later leaves the plain text title', () => {
     events = ev ?? {};
     return metal();
   });
+  const previewDispose = vi.fn();
+  vi.mocked(createMetalCPU).mockImplementation(() => ({ ...metal(), dispose: previewDispose }));
   mount();
   act(() => events.lost?.());
+  // the preview's slices stop with it
+  expect(previewDispose).toHaveBeenCalled();
   expect(document.querySelector('.h-title canvas')).toBeNull();
   expect(document.querySelector('.lt-plain')).toHaveTextContent('CIRILO');
 });
@@ -150,6 +154,29 @@ it('a soft preview at a third of the size shows until the real title has drawn, 
   frames(2, 200);
   expect(pv.style.display).toBe('none');
   expect(previewDispose).toHaveBeenCalled();
+});
+
+it('a preview baked with the fallback face (slow font) is baked again when the font arrives', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const waiting: (() => void)[] = [];
+  const arrive = () => waiting.forEach((r) => r());
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { check: () => false, load: () => new Promise<void>((r) => waiting.push(r)) },
+  });
+  try {
+    vi.mocked(createMetalCPU).mockImplementation(metal);
+    mount();
+    const small = () => resizes.filter(([w]) => Math.abs(w - 1000 / 3) < 1e-6).length;
+    expect(small()).toBe(0);
+    act(() => void vi.advanceTimersByTime(1000)); // the font is slow: bake with the fallback face
+    expect(small()).toBe(1);
+    await act(async () => arrive());
+    expect(small()).toBe(2);
+  } finally {
+    delete (document as { fonts?: unknown }).fonts;
+    vi.useRealTimers();
+  }
 });
 
 it('the gap opens under the pointer and a touch pointerup closes it', () => {

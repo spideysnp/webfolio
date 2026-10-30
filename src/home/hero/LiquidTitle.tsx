@@ -61,10 +61,14 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
           landed = true;
         },
         // the GPU program failed to link after all: plain text (the canvas is WebGL's now, so no CPU fallback)
-        lost: () => setGl(false),
+        lost: () => {
+          hidePreview();
+          setGl(false);
+        },
       };
       const metal: MetalRenderer | null = createMetal(cv, name, font, events) ?? createMetalCPU(cv, name, font, events);
       if (!metal) {
+        hidePreview();
         setGl(false);
         return;
       }
@@ -225,6 +229,11 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
         () => {
           clearTimeout(previewTimer);
           if (!preview) startPreview();
+          // the timer already baked it with the fallback face: bake it again with the real one
+          else if (!previewGone) {
+            const rc = cv.getBoundingClientRect();
+            preview.resize(Math.max(1, rc.width / PREVIEW_DIV), Math.max(1, rc.height / PREVIEW_DIV));
+          }
         },
         () => {},
       );
