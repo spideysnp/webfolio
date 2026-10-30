@@ -66,7 +66,10 @@ export default function LiquidTitle({ name, subtitle }: { name: string; subtitle
           setGl(false);
         },
       };
-      const metal: MetalRenderer | null = createMetal(cv, name, font, events) ?? createMetalCPU(cv, name, font, events);
+      // dev only: `?nogl` in the address forces the CPU renderer (as in a browser with WebGL switched off)
+      const noGL = import.meta.env.DEV && new URLSearchParams(location.search).has('nogl');
+      const metal: MetalRenderer | null =
+        (noGL ? null : createMetal(cv, name, font, events)) ?? createMetalCPU(cv, name, font, events);
       if (!metal) {
         hidePreview();
         setGl(false);
