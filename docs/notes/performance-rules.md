@@ -114,3 +114,19 @@ Still open:
   that is headless Chrome's presentation latency, not page work. Check in a real browser before acting on it.
 - `--cpu 4` throttling did not stick reliably in this Chrome build (check `calibMs` in the output), so there are no
   trusted 4× numbers. Firefox (the owner's WebGL-off browser) was not measured; its CPU path should match the `--no-webgl` figures.
+
+### Firefox follow-up (2026-10-30, owner's report: blurry title, bubbles glitching, HUD freezing mid-boot)
+
+Measured in Firefox 1xx headless with `webgl.disabled` (as on the owner's machine), driven over WebDriver BiDi;
+headless Firefox renders in software, so absolute numbers run high, but the causes were clear by switching parts off.
+
+| Issue | Cause | Fix | Before → after (Firefox) |
+|---|---|---|---|
+| Bubbles stutter | `contain: layout paint` on each `.rb` made Firefox re-rasterise every bubble's layer as its film turned | dropped `contain` (kept `will-change`; Chrome unchanged) | idle hero frames p95 50 → 17–33 ms |
+| HUD freezes mid-boot | every frosted panel's `backdrop-filter` re-blurred each frame over the moving scene | in Firefox only (`@supports (-moz-appearance: none)`): no live blur (frosted white), still scene; widgets on their own layers | 8 s boot 137 → 363 frames, max gap 150 → 50 ms |
+| Title blurry while touched (CPU path) | moving areas were shaded at ½–¼ resolution and stretched | rest image shaded once with 2 × 2 samples; while moving, that image is warped through the flow at full resolution and the gap cut in; restored exactly when it settles | sharp throughout; Chrome `--no-webgl` title 4.9 ms/frame |
+
+Rules learned:
+- Don't combine `contain: paint` with a continuously animated child inside a `will-change` layer (Firefox re-rasterises).
+- `backdrop-filter` over anything that animates is a per-frame cost in Firefox; keep what is behind frosted glass still.
+- On the CPU, move pixels (warp a pre-shaded image) rather than re-shade them every frame.
