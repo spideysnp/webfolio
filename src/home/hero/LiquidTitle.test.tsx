@@ -9,6 +9,8 @@ import { createMetal, type MetalFrame } from './metalGL';
 
 vi.mock('./metalGL', () => ({ createMetal: vi.fn() }));
 vi.mock('./metalCPU', () => ({ createMetalCPU: vi.fn(() => null) }));
+// the WebGL warm-up and the idle wait, done at once (a sync thenable, a sync idle callback)
+vi.mock('./glWarmup', () => ({ warmWebGL: () => ({ then: (f: () => void) => f() }) }));
 
 let queue: FrameRequestCallback[] = [];
 const frame = (t: number) =>
@@ -46,11 +48,14 @@ beforeEach(() => {
   draws = [];
   resizes = [];
   vi.mocked(createMetal).mockImplementation(metal);
+  vi.mocked(createMetalCPU).mockImplementation(() => null);
   vi.stubGlobal('innerWidth', 1440); // layout re-measures the window on mount
   vi.stubGlobal('innerHeight', 900);
   layout.sy = 0;
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (queue.push(cb), queue.length));
   vi.stubGlobal('cancelAnimationFrame', () => {});
+  vi.stubGlobal('requestIdleCallback', (cb: () => void) => (cb(), 1));
+  vi.stubGlobal('cancelIdleCallback', () => {});
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect(50, 100));
   vi.spyOn(layout, 'inView').mockReturnValue(true);
 });
@@ -71,7 +76,7 @@ it('renders an h1 named CIRILO with the metal canvas hidden from screen readers,
 
 it('without WebGL2 the CPU renderer draws the same title', () => {
   vi.mocked(createMetal).mockReturnValue(null);
-  vi.mocked(createMetalCPU).mockImplementationOnce(metal);
+  vi.mocked(createMetalCPU).mockImplementation(metal);
   mount();
   expect(document.querySelector('.h-title canvas')).not.toBeNull();
   frames(3);
@@ -93,6 +98,85 @@ it('draws once at rest, then nothing while idle', () => {
   expect(last().hole.r).toBe(0);
   frames(360, 200); // ~6 s with no pointer
   expect(draws).toHaveLength(1);
+});
+
+it('draws again when a sliced bake lands, so the title ends sharp with no pointer about', () => {
+  let events: { ready?: () => void } = {};
+  vi.mocked(createMetal).mockImplementation((_cv, _name, _font, ev) => {
+    events = ev ?? {};
+    return metal();
+  });
+  mount();
+  frames(5);
+  expect(draws).toHaveLength(1);
+  // the bake finishes a few frames later (a resize or the web font arriving)
+  act(() => events.ready?.());
+  frames(5, 200);
+  expect(draws).toHaveLength(2);
+  expect(last().hole.r).toBe(0);
+  expect(last().flow).toBeNull();
+});
+
+it('a GPU program that fails to link later leaves the plain text title', () => {
+  let events: { lost?: () => void } = {};
+  vi.mocked(createMetal).mockImplementation((_cv, _name, _font, ev) => {
+    events = ev ?? {};
+    return metal();
+  });
+  const previewDispose = vi.fn();
+  vi.mocked(createMetalCPU).mockImplementation(() => ({ ...metal(), dispose: previewDispose }));
+  mount();
+  act(() => events.lost?.());
+  // the preview's slices stop with it
+  expect(previewDispose).toHaveBeenCalled();
+  expect(document.querySelector('.h-title canvas')).toBeNull();
+  expect(document.querySelector('.lt-plain')).toHaveTextContent('CIRILO');
+});
+
+it('a soft preview at a third of the size shows until the real title has drawn, then goes', () => {
+  let events: { ready?: () => void } = {};
+  vi.mocked(createMetal).mockImplementation((_cv, _name, _font, ev) => {
+    events = ev ?? {};
+    return metal();
+  });
+  const previewDispose = vi.fn();
+  vi.mocked(createMetalCPU).mockImplementation(() => ({ ...metal(), dispose: previewDispose }));
+  mount();
+  const pv = document.querySelector<HTMLCanvasElement>('.h-title .lt-preview')!;
+  expect(pv).toHaveAttribute('aria-hidden', 'true');
+  // the preview is baked first, small; the real renderer at full size
+  expect(resizes[0][0]).toBeCloseTo(1000 / 3, 5);
+  expect(resizes[0][1]).toBeCloseTo(260 / 3, 5);
+  expect(resizes[1]).toEqual([1000, 260]);
+  frames(5);
+  expect(pv.style.display).toBe('');
+  act(() => events.ready?.());
+  frames(2, 200);
+  expect(pv.style.display).toBe('none');
+  expect(previewDispose).toHaveBeenCalled();
+});
+
+it('a preview baked with the fallback face (slow font) is baked again when the font arrives', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const waiting: (() => void)[] = [];
+  const arrive = () => waiting.forEach((r) => r());
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { check: () => false, load: () => new Promise<void>((r) => waiting.push(r)) },
+  });
+  try {
+    vi.mocked(createMetalCPU).mockImplementation(metal);
+    mount();
+    const small = () => resizes.filter(([w]) => Math.abs(w - 1000 / 3) < 1e-6).length;
+    expect(small()).toBe(0);
+    act(() => void vi.advanceTimersByTime(1000)); // the font is slow: bake with the fallback face
+    expect(small()).toBe(1);
+    await act(async () => arrive());
+    expect(small()).toBe(2);
+  } finally {
+    delete (document as { fonts?: unknown }).fonts;
+    vi.useRealTimers();
+  }
 });
 
 it('the gap opens under the pointer and a touch pointerup closes it', () => {

@@ -1,6 +1,6 @@
 /**
  * The menu's content and its page map, as pure functions (mockup "MENU").
- * The site reads as one path: Home's four sections, then Projects, then
+ * The site reads as one path: Home's five sections, then Projects, then
  * Contact. The map is one continuous track with a region per stop (Home's
  * sized by section length); YOU marks the spot and the track fills green
  * down to it. Beside it each stop has a marker (a line the length of its
@@ -13,6 +13,7 @@ export type MenuItem = { title: string; em: string; go: string };
 
 export const MENU_ITEMS: readonly MenuItem[] = [
   { title: 'Home', em: 'the top', go: 'hero' },
+  { title: 'Systems', em: 'live data node', go: 'hud' },
   { title: 'About', em: 'who I am', go: 'about' },
   { title: 'Pipeline', em: 'how it flows', go: 'pipeline' },
   { title: 'Say hi', em: 'bubble letters', go: 'talk' },
@@ -20,9 +21,10 @@ export const MENU_ITEMS: readonly MenuItem[] = [
   { title: 'Contact', em: 'links + music', go: '/contact' },
 ];
 
-export const MENU_TITLE = ['Cirilo', 'Where data matters.', 'How it flows.', 'Say hi.', 'Rendered on drag.', "Let's build something."];
+export const MENU_TITLE = ['Cirilo', 'Live data node.', 'Where data matters.', 'How it flows.', 'Say hi.', 'Rendered on drag.', "Let's build something."];
 export const MENU_SUB = [
   'data engineering & cybersecurity',
+  'status · streams · diagnostics',
   'who i am · what i care about',
   'ingest · transform · store · serve',
   'bubble letters · a passing fish',
@@ -33,9 +35,12 @@ export const MENU_SUB = [
 export const PREVIEW_LABELS: readonly string[] = MENU_ITEMS.map((m) => m.title);
 
 /** Home's section ids, in page order. */
-export const HOME_IDS = ['hero', 'about', 'pipeline', 'talk'] as const;
+export const HOME_IDS = ['hero', 'hud', 'about', 'pipeline', 'talk'] as const;
+/** The Projects and Contact stops follow Home's sections. */
+export const PROJECTS = HOME_IDS.length;
+export const CONTACT = HOME_IDS.length + 1;
 /** Section lengths (in window heights) used when Home isn't measured (another page is showing). */
-const HOME_FALLBACK = [1, 2.2, 4.2, 2.5];
+export const HOME_FALLBACK = [1, 1, 2.2, 4.2, 2.5];
 /** The regions sit flush: one continuous track. */
 const GAP = 0;
 const KNOB_HALF = 15; // the YOU knob is 30 px tall
@@ -55,12 +60,12 @@ export function pageKey(pathname: string): string {
 
 /** Measured Home heights, or the fallback lengths × vh when any section is unmeasured. */
 export function homeHeights(measured: number[], vh: number): number[] {
-  return measured.length === 4 && measured.every((h) => h > 0) ? measured : HOME_FALLBACK.map((x) => x * vh);
+  return measured.length === HOME_IDS.length && measured.every((h) => h > 0) ? measured : HOME_FALLBACK.map((x) => x * vh);
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-/** Each segment's share of the bar: Home's four in 72% by length, then 14% each. */
+/** Each segment's share of the bar: Home's five in 72% by length, then 14% each. */
 export function mapShares(homeH: number[]): number[] {
   const t = sum(homeH);
   const home = t > 0 ? homeH.map((h) => (0.72 * h) / t) : homeH.map(() => 0.72 / homeH.length);
@@ -69,7 +74,7 @@ export function mapShares(homeH: number[]): number[] {
 
 /** Segment boxes in a bar `H` px tall, stacked with `gap` px between them (flush by default). */
 export function mapSegments(H: number, homeH: number[], gap = GAP): MapSeg[] {
-  const avail = Math.max(0, H - 5 * gap);
+  const avail = Math.max(0, H - (MENU_ITEMS.length - 1) * gap);
   let y = 0;
   return mapShares(homeH).map((sh) => {
     const s = { top: y, h: sh * avail };
@@ -78,10 +83,10 @@ export function mapSegments(H: number, homeH: number[], gap = GAP): MapSeg[] {
   });
 }
 
-/** Which stop you are at: 4 on Projects, 5 on Contact, else the last Home section whose top is within half a window. */
+/** Which stop you are at: PROJECTS on Projects, CONTACT on Contact, else the last Home section whose top is within half a window. */
 export function whereAmI(page: string, sy: number, vh: number, tops: number[]): number {
-  if (page === '/projects') return 4;
-  if (page === '/contact') return 5;
+  if (page === '/projects') return PROJECTS;
+  if (page === '/contact') return CONTACT;
   let at = 0;
   tops.forEach((top, i) => {
     if (sy >= top - vh * 0.5) at = i;
@@ -97,18 +102,18 @@ export function mapValues(page: string, segs: MapSeg[], homeH: number[], sy: num
   const tops = homeH.map((_, i) => sum(homeH.slice(0, i)));
   const f = segs.map((_, i) => {
     if (page === '/') {
-      if (i >= 4) return 0;
+      if (i >= HOME_IDS.length) return 0;
       return homeH[i] > 0 ? clamp((homeP * homeT - tops[i]) / homeH[i], 0, 1) : 0;
     }
-    if (page === '/projects') return i < 4 ? 1 : i === 4 ? 0.5 : 0;
-    return i < 5 ? 1 : pageP;
+    if (page === '/projects') return i < PROJECTS ? 1 : i === PROJECTS ? 0.5 : 0;
+    return i < CONTACT ? 1 : pageP;
   });
   const here = whereAmI(page, sy, vh, tops);
   const last = segs[segs.length - 1];
   const H = last ? last.top + last.h : 0;
   const cur = segs[here] ?? { top: 0, h: 0 };
   let youY =
-    page === '/' ? homeP * (segs[3].top + segs[3].h) : page === '/projects' ? cur.top + cur.h / 2 : cur.top + pageP * cur.h;
+    page === '/' ? homeP * (segs[HOME_IDS.length - 1].top + segs[HOME_IDS.length - 1].h) : page === '/projects' ? cur.top + cur.h / 2 : cur.top + pageP * cur.h;
   // The knob always stays on the bar (a bar too short for it centres it).
   youY = H >= 2 * KNOB_HALF ? clamp(youY, KNOB_HALF, H - KNOB_HALF) : H / 2;
   return { f, youY, here, read: page === '/projects' ? 'ON PROJECTS' : `${Math.round(pageP * 100)}% READ` };

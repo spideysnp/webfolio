@@ -38,9 +38,16 @@ it('a tile name separates the project name from its tags', () => {
 
 it('an unknown route redirects to Home', () => {
   const { container } = renderAt('/nope');
-  for (const id of ['hero', 'about', 'pipeline', 'talk'])
+  for (const id of ['hero', 'hud', 'about', 'pipeline', 'talk'])
     expect(container.querySelector(`section#${id}`)).not.toBeNull();
   expect(screen.getByRole('heading', { level: 1, name: site.name })).toBeInTheDocument();
+});
+
+it('Home renders #hud between #hero and #about', () => {
+  const { container } = renderAt('/');
+  const ids = [...container.querySelectorAll('main > section')].map((s) => s.id);
+  expect(ids.slice(0, 3)).toEqual(['hero', 'hud', 'about']);
+  expect(screen.getByRole('heading', { level: 2, name: 'Systems' })).toBeInTheDocument();
 });
 
 it('/contact has the email, GitHub and LinkedIn links and the résumé notice', () => {

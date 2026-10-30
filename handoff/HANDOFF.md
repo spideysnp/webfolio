@@ -15,7 +15,9 @@ Read this first in a new chat. It records where the work stands as of **round 44
   keyboard stops, section glides) done on local branch `build/shell`; Plan 3 (quick fixes) on `build/quick-fixes`; Plan 4
   (Hero: bubbles, sun + light leak, centred liquid-metal title, aurora ribbons) on `build/hero`
   (`docs/superpowers/plans/2026-10-23-hero.md`). Nothing is pushed to GitHub (owner's rule).
-  `npm run dev` → http://localhost:5173/webfolio/. Next: HUD section (see "Next batch" below).
+  Plan 5 (the Systems HUD on Home, see "Plan 5 (HUD)" below) on `build/hud`
+  (`docs/superpowers/plans/2026-10-26-hud.md`).
+  `npm run dev` → http://localhost:5173/webfolio/.
 
 ## Owner's details (already in the mockup)
 - Name **Cirilo** (hero shows `CIRILO`). Subtitle: `DATA ENGINEERING & CYBERSECURITY · BUILDING INTELLIGENCE FOR THE PHYSICAL WORLD`.
@@ -83,9 +85,11 @@ Read this first in a new chat. It records where the work stands as of **round 44
   wanted how water moves. CIRILO itself is centred in the hero (the
   subtitle hangs below it); the view tilts a little toward the pointer; the
   title bobs (`floaty`). It only draws while the gap or tilt moves (~1 ms per draw); idle it never draws. Where WebGL is
-  switched off (the owner's Firefox has `webgl.disabled`), `metalCPU.ts` draws the same look on a 2D canvas at 1×: one
-  full shade after each bake (~45 ms), then only the box the gap and the flow change (at ½–¼ resolution while moving, scaled up
-  smoothly so it is soft, never blocky; ~3.6 ms median, ≤ 16 ms), then a sharp pass a band of rows per frame once it settles; no tilt. With no canvas at all
+  switched off (the owner's Firefox has `webgl.disabled`), `metalCPU.ts` draws the same look on a 2D canvas at 1×: after
+  each bake the title at rest is shaded once with 2 × 2 samples per pixel (smooth edges and lines, in ~4 ms slices); while the
+  liquid moves, that rest image is warped through the flow at full resolution and the gap cut in with a darkened lip (~5 ms a
+  frame), over the box that changed; at rest everything it touched is copied back exactly. No tilt. Dev builds take `?nogl`
+  in the address (before the `#`) to force this path. With no canvas at all
   the name is plain text with a chrome gradient. Subtitle centred under it. The title fades as it nears the top
   (`clamp((top − sy − 70) / (vh × 0.22), 0, 1)`). Calm: no gap, tilt or bob. Tuning: `env()` in `metalGL.ts`.
 - **About** (pinned, 640vh; canvas `#aboutCv`, `drawAbout`): scroll-scrubbed build-up after justus-john.com's KI section, in Aero
@@ -184,6 +188,37 @@ Read this first in a new chat. It records where the work stands as of **round 44
   mount, on resize and on layout changes, so a late font swap that only moves the subtitle can leave them a few px off; minor
   review items are in `.superpowers/sdd/2026-10-23-hero/progress.md`.
 
+## Plan 5 (HUD) — decisions and carry-forwards
+- `src/home/hud/`: the Systems section (`#hud`, menu row "Systems"), right after the hero. A Frutiger Aero take on
+  `new-refs/fui-dash/` over a recreation of `background2.jpg` (`HudScene`). ≥ 1024 px: one window tall, a fixed 1440 × 900
+  frame scaled to fit (`--hud-scale`); below: one column of panels in reading order.
+- **v3 data hook:** every number, label and series comes from `src/content/hud.ts` (SAMPLE data, typed `HudData`). The v3
+  source replaces that one export; panels never hard-code data. The two ticking LOOKUP numbers (rows `TICK_ROWS` in
+  `boot.ts`) are simulated idle motion around the data value, to be replaced by live updates.
+- **Lazy chunk:** Home keeps the `<section id="hud">` and its sr-only h2, and lazy-loads `Hud` (its own ~14 kB gzip chunk).
+  The chunk is fetched on `requestIdleCallback` after first paint (1.5 s timeout fallback in Safari) and mounted (in a
+  transition) once an IntersectionObserver sees the section within one screen (`rootMargin: 100% 0px`); until then a
+  `.hud-placeholder` (one window; 3800 px below 1024 px, the single column's measured height). A chunk that fails to
+  load (stale hash after a redeploy) leaves the placeholder via `HudBoundary`; the rest of Home stays. Measured: no long task from the mount, even at 4× CPU throttle.
+- **Boot** (`boot.ts` pure timeline, `useBoot.ts` clock): 6 s, starts at ≥ 40% in view (of the section or the window, whichever
+  is shorter), freezes off-screen or when the page is covered, resumes on return. Leaving Home unmounts the HUD, so coming back to
+  Home replays the boot from the start (scrolling away and back within Home only pauses it).
+  Order (ms): grid 0, bottom rule 0, title types 200, badge 400, left titles 500, ring 600, panel frames 900→2400 (120 apart,
+  capped at 2400), table rows 1400→3400 (numbers count up, code lines type), globe 1800, bars 2200, wave 2400, network 3600,
+  scatter 3800. One frame task writes `--p` / text / widget `setT` only on change; React renders at t = 0 and at the end.
+  DOM hooks: `data-boot` (panels and timed parts), `data-row`, `data-type`, `data-count`, `data-tick`. CSS draws the parts in
+  only while `.hud.is-booting`. Panel glass is its own layer (`.panel-glass`) so a frame can draw in while its title types.
+- **Idle** (same task, in view and not calm; each widget starts its idle motion the moment its own draw-in ends, e.g. the
+  rings at 2.4 s, so nothing stands still like a picture until the 6 s boot is over): rings 0.02 rad/s outer (alternating, faster inwards), globe 0.15 rad/s, wave,
+  scatter twinkle, scope/sector sweeps, orbits, two ticking numbers. ~0.8 ms script per frame (≤ 2.2 ms at 4× throttle).
+  `#hud.off` out of view pauses the scene's CSS animations. Calm: end state at once, no idle motion; calm switched on
+  mid-boot jumps everything to the end; after the boot it puts the ticked numbers back. `aria-busy` on the HUD while booting.
+- **Firefox** (the owner's browser, WebGL off): it re-blurs every `backdrop-filter` panel whenever anything behind it moves
+  (the boot ran at ~17 fps). In Firefox only (`@supports (-moz-appearance: none)`, scoped to `.hud`): panels are frosted white
+  without the live blur, the scene's ribbons and rings stay still, and each widget is its own layer (`will-change`). Chrome and
+  Safari keep the real glass and the drifting scene. Measure Firefox with WebDriver BiDi (`--remote-debugging-port`, a temp
+  profile with `webgl.disabled`); numbers in `docs/notes/performance-rules.md`.
+
 ## Gotchas found along the way
 - SVG ids `gooA`/`gooB` belong to the player-button filters; the close-bubble split uses `blobA`/`blobB` + `blobGoo`.
 - `.cta` and `.wall-hint` are centred with `translateX(-50%)`; their pop animation (`ctaPop`) keeps that transform.
@@ -192,8 +227,10 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - `vscale()` = min(vw/1440, vh/900) clamped 0.4–1.3: the cursor gaps and bubble sizes follow it.
 - Resizing: `liveResize` runs each frame while the window changes (all canvases re-sized, pipeline/tiles/Say hi rebuilt with seeded
   randoms so nothing jumps); `onResize` does the full rebuild 200 ms after it stops (smoke title shows as plain DOM text meanwhile).
-- Hero bubble rendering (round 40, for lag): each `.rb` is a fixed full-size element on its own layer (`will-change`,
-  `contain`); growth is a transform scale (`s.r / s.full`), never a width change. No mask except while popping (`.popping`), no
+- Hero bubble rendering (round 40, for lag): each `.rb` is a fixed full-size element on its own layer (`will-change`; no
+  `contain: paint` since 2026-10-30 — in Firefox it made every bubble re-rasterise each frame as its film turned); growth is a transform scale (`s.r / s.full`), never a width change. Bumps push
+  overlapping bubbles apart by at most 2 px a frame, and a bubble that sticks eases onto its host's surface (0.15 a
+  frame): the owner saw 22–32 px one-frame jumps as glitches (2026-10-30). No mask except while popping (`.popping`), no
   blend modes; the rainbow film + swirls are baked once into `--filmImg` (a blob image) that the `::before` turns.
 - Cursor lock-on (`pickTarget`): item under the pointer, else keep the locked item while within 26px of it, else any clickable
   within ~18px (16 sample points). A real click while locked on but just outside the item is forwarded to it (capture listener).
@@ -203,6 +240,7 @@ Read this first in a new chat. It records where the work stands as of **round 44
 - Map fills are always "everything above a line" (`fillLine`), which is what lets the knob and the green move as one.
 
 ## Round log (newest first, one line each)
+- Plan 5 (build): Systems HUD on Home — panels, glossy widgets, 6 s boot-up + idle motion, lazy chunk.
 - Plan 3 (build): cursor own-ground rule, nav-bar.jpg scrollbar, menu labels/fonts/no seam, one-piece page map — 190 tests.
 - Plan 2 (build): shell & navigation on `build/shell` — 163 tests; Motion 14.0.0; every task reviewed + final review.
 - 44: ribbons follow scroll again (0.3×) but freeze in Say hi; project close = resized fly frame (no squash/re-crop); About replaced

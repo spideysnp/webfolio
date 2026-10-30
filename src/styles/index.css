@@ -959,7 +959,8 @@ html.cur-off .cur-tag {
       radial-gradient(ellipse 72% 48% at 52% 68%, rgba(40, 110, 210, 0.09), rgba(40, 110, 210, 0) 70%),
       radial-gradient(circle, rgba(255, 255, 255, 0) 0 46%, rgba(215, 240, 255, 0.1) 57%, rgba(255, 255, 255, 0.3) 64.5%, rgba(255, 255, 255, 0.9) 69.1%, rgba(170, 210, 255, 0.5) 70.1%, rgba(255, 255, 255, 0) 71%);
     will-change: transform;
-    contain: layout paint;
+    /* no `contain: paint` here: in Firefox it made every bubble's layer re-rasterise each frame as its
+       film turned (1 frame in 20 took 50 ms); without it Firefox holds 17 ms and Chrome is unchanged */
   }
   /* the hole that tears open is only added while it pops: a mask on every bubble every frame was the main lag */
   .rb.popping {
@@ -1044,8 +1045,17 @@ html.cur-off .cur-tag {
     animation-play-state: paused;
   }
   .h-title h1 {
+    position: relative;
     margin: 0;
     line-height: 0;
+  }
+  /* a small, soft first bake of the letters over the title until its real bake lands (LiquidTitle) */
+  .h-title .lt-preview {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
   }
   /* the liquid-metal letters (WebGL, metalGL.ts) */
   .h-title .lt-metal {
@@ -1099,4 +1109,639 @@ html.cur-off .cur-tag {
   height: 100vh;
   pointer-events: none;
   z-index: 1;
+}
+
+/* HUD scene idle drift: ribbons flow, rings breathe. Calm zeroes the durations above;
+   #hud.off (set when the section is off screen) pauses them. */
+@layer components {
+  .hud-ribbon {
+    animation: hud-flow 40s linear infinite;
+  }
+  .hud-ring {
+    animation: hud-breathe 6s ease-in-out infinite;
+  }
+  .hud-ring-1 { animation-delay: -1.5s; }
+  .hud-ring-2 { animation-delay: -3s; }
+  .hud-ring-3 { animation-delay: -4.5s; }
+  #hud.off .hud-ribbon,
+  #hud.off .hud-ring {
+    animation-play-state: paused;
+  }
+}
+@keyframes hud-flow {
+  to {
+    stroke-dashoffset: -960;
+  }
+}
+@keyframes hud-breathe {
+  0%, 100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Systems HUD: frosted Aero glass panels over the scene, on the reference's 7 columns
+   (measured on frame 64; the right column is split 144 : 46 so SERVER_DATA and TREE_DEPTH sit side by side).
+   At >= 1024 px the section is one window tall and the fixed 1440 x 900 frame is scaled to fit
+   (--hud-scale = min(1, w / 1440, h / 900), set by Hud); below, a single column in reading order. */
+@layer components {
+  .hud-section {
+    overflow: hidden;
+  }
+  /* stands in for the lazy HUD until it mounts (Home's HudSlot) */
+  .hud-placeholder {
+    min-height: 100vh;
+  }
+  /* the single column's real height (measured 3784-3819 px from 360 to 1000 px wide, any window height),
+     so content below #hud barely moves when the HUD mounts */
+  @media (max-width: 1023.98px) {
+    .hud-placeholder {
+      min-height: 3800px;
+    }
+  }
+  .hud-scene {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .hud {
+    --hud-scale: 1;
+    --hud-mono: ui-monospace, Menlo, Consolas, monospace;
+    --hud-green: #3a9a12;
+    --hud-rim: rgba(140, 205, 250, 0.75);
+    position: relative;
+    width: 100%;
+    text-align: left;
+    color: var(--color-ink);
+    font-family: var(--hud-mono);
+  }
+  /* above the fixed #spiral ribbons (z 1), like other sections' content; the scene stays under them */
+  .hud-frame {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 76px 16px 48px;
+  }
+  @media (min-width: 1024px) {
+    .hud-section {
+      height: 100vh;
+    }
+    .hud {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    .hud-frame {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 1440px;
+      height: 900px;
+      padding: 46px 36px 42px;
+      transform: translate(-50%, -50%) scale(var(--hud-scale));
+      display: grid;
+      grid-template-columns: 97fr 123fr 77fr 120fr 75fr 80fr 144fr 46fr;
+      grid-template-rows: 70px 118px 58px 96px 1fr 74px 118px 52px;
+      grid-template-areas:
+        "title  title  title  title  title  .       badge badge"
+        "status ring   ring   ring   trans  view    loc   loc"
+        "lookup ring   ring   ring   trans  sliders loc   loc"
+        "lookup ring   ring   ring   scope  force   loc   loc"
+        "gps    ring   ring   ring   scope  grid    srv   tree"
+        "sector stream signal flow   visual loss    diag  diag"
+        "sector stream matrix flow   visual loss    diag  diag"
+        "wave   wave   wave   wave   wave   wave    wave  wave";
+      column-gap: 16px;
+      row-gap: 12px;
+    }
+    /* narrow panels: a tighter tab so the reference's long labels fit */
+    :is([data-boot="trans"], [data-boot="scope"], [data-boot="view"], [data-boot="sliders"], [data-boot="force"], [data-boot="grid"], [data-boot="tree"], [data-boot="signal"], [data-boot="matrix"], [data-boot="visual"], [data-boot="loss"]) > .panel-tab {
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+    /* the narrowest track: TREE_DEPTH and the 20-character grid string only fit untracked */
+    [data-boot="tree"] > .panel-tab {
+      letter-spacing: 0;
+    }
+    [data-boot="grid"] .hud-code {
+      letter-spacing: -0.03em;
+    }
+  }
+
+  /* --- glass panel ---
+     The panel lays out its content; the glass (rim, frost, inner shading, gloss cap) is its own
+     layer, .panel-glass, so the boot can draw the frame in while the title types. The drop
+     shadow stays on the panel (overflow would clip it on the glass). */
+  .panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    /* the old 1 px border, now drawn by the glass, kept as padding */
+    padding: 7px 7px 9px;
+    border-radius: 10px;
+    box-shadow: 0 8px 22px rgba(0, 60, 120, 0.16);
+    font-size: 10px;
+    line-height: 1.3;
+    overflow: hidden;
+  }
+  .panel > .panel-glass {
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+    border: 1px solid var(--hud-rim);
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      inset 0 -6px 12px rgba(120, 200, 255, 0.18);
+    -webkit-backdrop-filter: blur(10px) saturate(1.3);
+    backdrop-filter: blur(10px) saturate(1.3);
+    pointer-events: none;
+  }
+  /* gloss cap over the top 45% */
+  .panel-glass::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 45%;
+    border-radius: 9px 9px 0 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0));
+  }
+  .panel > * {
+    position: relative;
+  }
+  .panel-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    gap: 4px;
+  }
+  /* mono label tab with a thin rule and a small green block at its end */
+  .panel-tab {
+    display: block;
+    margin-bottom: 5px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid rgba(42, 143, 230, 0.35);
+    color: var(--color-sky1);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .panel-tab::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -2px;
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #45b417, var(--color-lime));
+  }
+  .panel-big .panel-tab {
+    font-family: var(--font-wide);
+    font-size: 20px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    color: var(--color-ink);
+  }
+  /* the reference's corner ticks, in sky blue */
+  .panel > .panel-tick {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-color: var(--color-sky1);
+    border-style: solid;
+    border-width: 0;
+    pointer-events: none;
+  }
+  .panel > .panel-tick-tl { left: 3px; top: 3px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 3px; }
+  .panel > .panel-tick-tr { right: 3px; top: 3px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 3px; }
+  .panel > .panel-tick-bl { left: 3px; bottom: 3px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 3px; }
+  .panel > .panel-tick-br { right: 3px; bottom: 3px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 3px; }
+  .hud .num {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* placeholder boxes for the graphic widgets (Task 4 mounts into these) */
+  .hud-widget {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .hud-core,
+  .hud-wave {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* --- header --- */
+  .hud-title {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+  }
+  .hud-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+  }
+  .hud-title-text {
+    font-size: 40px;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--color-ink);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .hud-sub {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--color-sky1);
+  }
+  .hud-title-rule {
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #45b417, var(--color-lime) 40%, rgba(143, 224, 74, 0.35) 40%, rgba(143, 224, 74, 0.35));
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+  .hud-badge {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .hud-badge-plate {
+    position: relative;
+    padding: 4px 14px 2px;
+    border-radius: 8px;
+    border: 1px solid rgba(69, 180, 23, 0.85);
+    background: linear-gradient(180deg, #e2fac6 0%, var(--color-lime) 48%, #45b417 100%);
+    box-shadow:
+      0 6px 16px rgba(40, 110, 10, 0.25),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    font-size: 34px;
+    line-height: 1.1;
+    color: var(--color-ink);
+    overflow: hidden;
+  }
+  .hud-badge-plate::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    top: 2px;
+    height: 45%;
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0));
+    pointer-events: none;
+  }
+  .hud-badge-ruler {
+    display: block;
+    height: 10px;
+    background:
+      repeating-linear-gradient(90deg, var(--color-sky1) 0 1px, transparent 1px 22px) bottom / 100% 10px no-repeat,
+      repeating-linear-gradient(90deg, rgba(42, 143, 230, 0.6) 0 1px, transparent 1px 11px) bottom / 100% 5px no-repeat;
+  }
+
+  /* --- panel contents --- */
+  .hud-status {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hud-status li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hud-pill {
+    flex: 1;
+    padding: 2px 0 1px;
+    border-radius: 999px;
+    border: 1px solid rgba(69, 180, 23, 0.8);
+    background: linear-gradient(180deg, #ecfcd9 0%, #b9ee86 50%, #7fd23c 51%, #a8e870 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(40, 110, 10, 0.2);
+    color: #18500a;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.35em;
+    text-align: center;
+  }
+  .hud-pill.is-off {
+    border-color: rgba(214, 140, 30, 0.85);
+    background: linear-gradient(180deg, #fff3dc 0%, #ffd58c 50%, #f5b041 51%, #ffd27a 100%);
+    color: #6b3d00;
+  }
+  .hud-pill-n {
+    width: 16px;
+    border: 1px solid var(--color-sky1);
+    border-radius: 3px;
+    color: var(--color-sky1);
+    font-size: 10px;
+    text-align: center;
+  }
+  .hud-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  .hud-lookup th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .hud-lookup td.num {
+    padding-right: 8px;
+    color: var(--hud-green);
+  }
+  .hud-lookup tr {
+    line-height: 14.5px;
+  }
+  .hud-minibars {
+    width: 36%;
+    vertical-align: middle;
+  }
+  .hud-minibar {
+    display: block;
+    height: 3px;
+    margin: 1px 0;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #c6f39b, #45b417);
+  }
+  .hud-minibar + .hud-minibar {
+    background: linear-gradient(180deg, #bfe9ff, var(--color-sky1));
+  }
+  .hud-gps dt {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--color-sky1);
+  }
+  .hud-gps dd {
+    margin-bottom: 3px;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .hud-tag {
+    align-self: flex-start;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #d9f7b8, var(--color-lime));
+    color: #18500a;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  .hud-code {
+    font-size: 10px;
+    line-height: 1.22;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .hud-signal {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    padding-right: 3px;
+    min-height: 0;
+  }
+  .hud-big {
+    font-size: 24px;
+    line-height: 1;
+    color: var(--hud-green);
+  }
+  .hud-matrix td {
+    padding: 2px 0;
+    border-bottom: 1px solid rgba(42, 143, 230, 0.2);
+    text-align: center;
+  }
+  .hud-flows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  /* markup is dt then dd; show the value first, as the reference does */
+  .hud-flows > div {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    flex-wrap: wrap-reverse;
+    align-items: baseline;
+    column-gap: 4px;
+  }
+  .hud-flows dd {
+    font-size: 17px;
+    line-height: 1.1;
+    color: var(--color-ink);
+  }
+  .hud-flows dt {
+    font-size: 10px;
+    color: var(--color-sky1);
+  }
+  .hud-log {
+    font-size: 10px;
+    line-height: 1.22;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .hud-log li:nth-child(5) {
+    background: rgba(95, 216, 255, 0.35);
+  }
+  .hud-force {
+    display: flex;
+    flex: 1;
+    gap: 4px;
+    min-height: 0;
+  }
+  .hud-force-nums {
+    font-size: 11px;
+    line-height: 1.04;
+    color: var(--hud-green);
+  }
+  .hud-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--color-sky1);
+  }
+
+  /* --- graphic widgets: the drawing is absolutely placed, so it fills its box and never sizes the panel --- */
+  .hud-widget {
+    position: relative;
+  }
+  .hud-widget > svg,
+  .hud-widget > canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .hw-spark {
+    align-self: stretch;
+  }
+  .hud-widget.hw-loss {
+    flex: 0 0 14px;
+  }
+  .hw-view > svg {
+    top: 14px;
+    height: calc(100% - 14px);
+  }
+  .hw-readout {
+    position: absolute;
+    right: 0;
+    top: 0;
+    font-size: 10px;
+    line-height: 1;
+    color: var(--hud-green);
+  }
+  .hw-text {
+    font-family: var(--hud-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    fill: var(--color-ink);
+  }
+  .hw-text-name {
+    fill: var(--color-sky1);
+    font-weight: 600;
+  }
+
+  /* below 1024 px: one column, natural height; widgets get a box to fill, the title wraps.
+     The scene is one window tall at the top; the section's floor colour continues below it. */
+  @media (max-width: 1023.98px) {
+    .hud-section {
+      background: #ececee;
+    }
+    .hud .hud-scene {
+      height: 100vh;
+    }
+    /* text floor: nothing under 11 px in the single column */
+    .panel,
+    .hud-gps dt,
+    .hud-tag,
+    .hud-code,
+    .hud-flows dt,
+    .hud-log,
+    .hud-pill,
+    .hud-pill-n,
+    .hud-caption {
+      font-size: 11px;
+    }
+    .hud-widget {
+      min-height: 120px;
+    }
+    .hud-core .hud-widget {
+      min-height: 300px;
+    }
+    .hud-widget.hw-sliders {
+      min-height: 48px;
+    }
+    .hud-widget.hw-loss {
+      min-height: 14px;
+    }
+    .hud-wave .hud-widget {
+      min-height: 48px;
+    }
+    .hud-title-text {
+      font-size: 22px;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+/* No backdrop blur: a near-solid glass so the text stays readable over the scene. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel > .panel-glass {
+    background: rgba(240, 248, 255, 0.92);
+  }
+}
+/* Firefox re-blurs every frosted panel whenever anything behind it moves, which held the HUD to
+   ~15 fps there: in Firefox the panels are frosted white without the live blur, and the scene
+   behind them stays still. Chrome and Safari keep the real glass and the drifting scene. */
+@supports (-moz-appearance: none) {
+  .hud .panel > .panel-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(240, 248, 255, 0.8);
+  }
+  .hud .hud-ribbon,
+  .hud .hud-ring {
+    animation: none;
+  }
+  /* each widget on its own layer, so one animating doesn't repaint the panel and scene around it
+     (Firefox only: Chrome keeps such layers' raster scale, so widgets could stay soft after a resize) */
+  .hud .hud-widget {
+    will-change: transform;
+  }
+}
+
+/* HUD boot (useBoot): while .hud has .is-booting, each timed element carries --p (0..1) and these
+   rules draw it in. The class goes at the end of the boot (and never comes in calm), so the
+   finished HUD has none of these transforms. */
+@layer components {
+  .hud-rule {
+    display: block;
+    height: 1px;
+    margin-bottom: 3px;
+    background: linear-gradient(90deg, rgba(42, 143, 230, 0), rgba(42, 143, 230, 0.6) 6%, rgba(42, 143, 230, 0.6) 94%, rgba(42, 143, 230, 0));
+    transform-origin: left;
+  }
+  .hud.is-booting [data-boot="dots"] {
+    opacity: var(--p);
+  }
+  .hud.is-booting .hud-rule,
+  .hud.is-booting .hud-title-rule {
+    transform-origin: left;
+    transform: scaleX(var(--p));
+  }
+  .hud.is-booting .hud-badge {
+    opacity: var(--p);
+    transform: translateX(calc((1 - var(--p)) * 48px));
+  }
+  /* a panel: corner ticks first, the glass grows out to them, then the contents */
+  .hud.is-booting .panel {
+    box-shadow: 0 8px 22px rgba(0, 60, 120, calc(0.16 * var(--p)));
+  }
+  .hud.is-booting .panel > .panel-tick {
+    opacity: min(1, calc(var(--p) * 5));
+  }
+  .hud.is-booting .panel > .panel-glass {
+    opacity: var(--p);
+    transform: scale(calc(0.9 + 0.1 * var(--p)));
+  }
+  .hud.is-booting .panel > .panel-tab {
+    opacity: min(1, calc(var(--p) * 6));
+  }
+  .hud.is-booting .panel-body {
+    opacity: clamp(0, calc(var(--p) * 2 - 1), 1);
+  }
+  .hud.is-booting [data-row] {
+    opacity: var(--p);
+  }
+  /* text not yet typed keeps its line, so the boot never changes the layout */
+  .hud [data-type]:empty::before,
+  .hud .panel-tab:empty::before {
+    content: "\200b";
+  }
 }

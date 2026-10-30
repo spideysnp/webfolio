@@ -11,25 +11,25 @@ import { addFrameTask } from '../engine/loop';
 import { clamp, ease, lerp } from '../engine/math';
 import { getShell } from './shellState';
 
-export type HomeBoxes = Record<'hero' | 'about' | 'pipeline' | 'talk', SectionBox>;
+export type HomeBoxes = Record<'hero' | 'hud' | 'about' | 'pipeline' | 'talk', SectionBox>;
 export type GlideKind = 'key' | 'nudge' | 'jump';
 
 const AT_STOP = 4; // px: within this of a stop counts as "at" it
 const GAP_EDGE = 2; // px: margin inside the in-between gap before a nudge applies
 const NUDGE_IDLE_MS = 240;
-const HOME_ORDER = ['hero', 'about', 'pipeline', 'talk'] as const;
+const HOME_ORDER = ['hero', 'hud', 'about', 'pipeline', 'talk'] as const;
 
 /** Where a section's hold ends: it stays pinned from its top until its extra height has scrolled by. */
 const holdEnd = (s: SectionBox, vh: number) => s.top + Math.max(0, s.h - vh);
 
 const uniqSorted = (ys: number[]) => [...new Set(ys)].sort((a, b) => a - b);
 
-/** Home's keyboard stops: section tops, About's and Say hi's hold ends, and the pipeline's four stages. */
+/** Home's keyboard stops: section tops (the HUD is one window: its top, no hold), About's and Say hi's hold ends, and the pipeline's four stages. */
 export function homeStops(b: HomeBoxes, vh: number): number[] {
   const aT = b.about.top, aE = holdEnd(b.about, vh);
   const pT = b.pipeline.top, pE = holdEnd(b.pipeline, vh);
   const tT = b.talk.top, tE = holdEnd(b.talk, vh);
-  return uniqSorted([0, aT, aE, pT, pT + (pE - pT) / 3, pT + (2 * (pE - pT)) / 3, pE, tT, tE]);
+  return uniqSorted([0, b.hud.top, aT, aE, pT, pT + (pE - pT) / 3, pT + (2 * (pE - pT)) / 3, pE, tT, tE]);
 }
 
 /** Contact's stops: the links at the top, then the music. A missing section (top 0) is no stop. */
@@ -56,6 +56,7 @@ export function nudgeTarget(b: HomeBoxes, sy: number, vh: number, dir: 1 | -1): 
 /** Home's section boxes from the layout store. */
 export const homeBoxes = (): HomeBoxes => ({
   hero: layout.box('hero'),
+  hud: layout.box('hud'),
   about: layout.box('about'),
   pipeline: layout.box('pipeline'),
   talk: layout.box('talk'),

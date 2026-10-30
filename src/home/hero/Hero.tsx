@@ -12,6 +12,7 @@ import { site } from '../../content/site';
 import { addFrameTask } from '../../engine/loop';
 import { layout } from '../../engine/layout';
 import { clamp } from '../../engine/math';
+import { whenIdle } from '../../engine/slice';
 import { pageHidden } from '../../shell/shellState';
 import { bakeFilm } from './film';
 import HeroBubbles from './HeroBubbles';
@@ -26,9 +27,8 @@ export default function Hero() {
     pathRef.current = pathname;
   }, [pathname]);
 
-  useEffect(() => {
-    bakeFilm();
-  }, []);
+  // the bubbles' film is a one-time paint (~15 ms): once the first frames are out, not in the start-up task
+  useEffect(() => whenIdle(bakeFilm), []);
 
   useEffect(() => {
     const hero = bgRef.current?.parentElement;

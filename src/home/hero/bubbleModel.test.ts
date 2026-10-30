@@ -54,13 +54,22 @@ describe('step', () => {
     expect(s.vx).toBeGreaterThan(0);
   });
 
-  it('two overlapping bubbles separate and squash', () => {
+  it('two overlapping bubbles squash and ease apart, never jumping', () => {
     const a = mk(1, 500, 400, 30);
-    const b = mk(2, 540, 400, 30);
-    step([a, b], world(), new Set());
-    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThanOrEqual(59.99);
+    const b = mk(2, 520, 400, 30); // 40 px of overlap
+    const touching = new Set<string>();
+    let prev = { ax: a.x, bx: b.x };
+    step([a, b], world(), touching);
     expect(a.sq).toBeGreaterThan(0);
     expect(b.sq).toBeGreaterThan(0);
+    for (let i = 0; i < 60; i++) {
+      // no frame moves either by more than the push step plus its own motion (a few px)
+      expect(Math.abs(a.x - prev.ax)).toBeLessThan(6);
+      expect(Math.abs(b.x - prev.bx)).toBeLessThan(6);
+      prev = { ax: a.x, bx: b.x };
+      step([a, b], world(), touching);
+    }
+    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThanOrEqual(59.9);
   });
 
   it('a small bubble meeting a big one can stick and ride along', () => {
@@ -70,13 +79,19 @@ describe('step', () => {
     expect(small.host).toBe(big);
     big.vx = 1;
     big.vy = 0;
-    const off0 = small.x - big.x;
     const x0 = big.x;
-    for (let i = 0; i < 10; i++) step([big, small], world({ rand: () => 0.1, t: i * 16 }), new Set());
+    let prevD = Math.hypot(small.x - big.x, small.y - big.y);
+    for (let i = 0; i < 30; i++) {
+      step([big, small], world({ rand: () => 0.1, t: i * 16 }), new Set());
+      // it settles onto the surface a little each frame, never snapping
+      const d = Math.hypot(small.x - big.x, small.y - big.y);
+      expect(Math.abs(d - prevD)).toBeLessThan(3);
+      prevD = d;
+    }
     expect(small.host).toBe(big);
     expect(big.x).toBeGreaterThan(x0 + 5);
-    expect(Math.hypot(small.x - big.x, small.y - big.y)).toBeCloseTo(small.relD, 0);
-    expect(Math.abs(small.x - big.x - off0)).toBeLessThan(5);
+    // riding along on the host's surface
+    expect(Math.hypot(small.x - big.x, small.y - big.y)).toBeCloseTo(small.relT, 0);
   });
 
   it('never more than 2 riders on one bubble', () => {

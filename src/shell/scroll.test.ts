@@ -2,7 +2,7 @@ import { setCalm } from '../engine/calm';
 import { setShell } from './shellState';
 import { cancelGlide, glideTarget, glideTo, homeStops, contactStops, nextStop, nudgeTarget, startScroll } from './scroll';
 
-const b = { hero: { top: 0, h: 800 }, about: { top: 800, h: 1760 }, pipeline: { top: 2560, h: 3200 }, talk: { top: 5760, h: 1600 } };
+const b = { hero: { top: 0, h: 800 }, hud: { top: 800, h: 800 }, about: { top: 1600, h: 1760 }, pipeline: { top: 3360, h: 3200 }, talk: { top: 6560, h: 1600 } };
 
 let frames: FrameRequestCallback[] = [];
 let now = 0;
@@ -31,12 +31,17 @@ afterEach(() => {
 
 describe('stops (pure)', () => {
   it('homeStops: section tops, hold ends and the pipeline thirds', () => {
-    expect(homeStops(b, 800)).toEqual([0, 800, 1760, 2560, 3360, 4160, 4960, 5760, 6560]);
+    expect(homeStops(b, 800)).toEqual([0, 800, 1600, 2560, 3360, 4160, 4960, 5760, 6560, 7360]);
+  });
+
+  it('homeStops include the HUD top', () => {
+    expect(homeStops(b, 800)).toContain(b.hud.top);
+    expect(homeStops({ ...b, hud: { top: 900, h: 800 } }, 800)).toContain(900);
   });
 
   it('homeStops collapses to [0] when nothing is measured', () => {
     const z = { top: 0, h: 0 };
-    expect(homeStops({ hero: z, about: z, pipeline: z, talk: z }, 800)).toEqual([0]);
+    expect(homeStops({ hero: z, hud: z, about: z, pipeline: z, talk: z }, 800)).toEqual([0]);
   });
 
   it('contactStops: the top, then the music; a missing section is no stop', () => {
@@ -52,9 +57,10 @@ describe('stops (pure)', () => {
   });
 
   it('nudgeTarget carries on between two sections', () => {
-    expect(nudgeTarget(b, 2000, 800, 1)).toBe(2560); // between About's hold end (1760) and Pipeline
-    expect(nudgeTarget(b, 2000, 800, -1)).toBe(1760);
-    expect(nudgeTarget(b, 1000, 800, 1)).toBeNull(); // inside About's hold
+    expect(nudgeTarget(b, 3000, 800, 1)).toBe(3360); // between About's hold end (2560) and Pipeline
+    expect(nudgeTarget(b, 3000, 800, -1)).toBe(2560);
+    expect(nudgeTarget(b, 400, 800, 1)).toBe(800); // between the hero and the HUD
+    expect(nudgeTarget(b, 2000, 800, 1)).toBeNull(); // inside About's hold
   });
 });
 
@@ -194,21 +200,21 @@ describe('section nudge watcher', () => {
 
   it('on Home, 240 ms after stopping between sections, glides on the way you were scrolling', () => {
     const stop = startScroll(() => '/');
-    scrollToY(1900);
-    scrollToY(2000);
+    scrollToY(2900);
+    scrollToY(3000);
     vi.advanceTimersByTime(239);
     expect(glideTarget()).toBeNull();
     vi.advanceTimersByTime(1);
-    expect(glideTarget()).toBe(2560);
+    expect(glideTarget()).toBe(3360);
     stop();
   });
 
   it('scrolling up nudges back to the hold end', () => {
     const stop = startScroll(() => '/');
-    scrollToY(2100);
-    scrollToY(2000);
+    scrollToY(3100);
+    scrollToY(3000);
     vi.advanceTimersByTime(240);
-    expect(glideTarget()).toBe(1760);
+    expect(glideTarget()).toBe(2560);
     stop();
   });
 
@@ -217,8 +223,8 @@ describe('section nudge watcher', () => {
     let page = '/contact';
     const stop = startScroll(() => page);
     const tryNudge = () => {
-      scrollToY(1900);
-      scrollToY(2000);
+      scrollToY(2900);
+      scrollToY(3000);
       vi.advanceTimersByTime(300);
       return glideTarget();
     };
@@ -239,12 +245,12 @@ describe('section nudge watcher', () => {
     expect(tryNudge()).toBeNull(); // a pointer is held down
     window.dispatchEvent(new Event('pointerup'));
     vi.advanceTimersByTime(240);
-    expect(glideTarget()).toBe(2560); // released: the nudge re-arms
+    expect(glideTarget()).toBe(3360); // released: the nudge re-arms
     cancelGlide();
     window.dispatchEvent(new Event('touchstart'));
     expect(tryNudge()).toBeNull(); // a finger is down
     window.dispatchEvent(new Event('touchend'));
-    expect(tryNudge()).toBe(2560);
+    expect(tryNudge()).toBe(3360);
     stop();
   });
 });
