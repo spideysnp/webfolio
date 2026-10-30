@@ -47,7 +47,7 @@ function renderAt(path: string) {
 }
 
 const onHome = () => document.querySelector('section#hero') !== null;
-const onContact = () => screen.queryByRole('heading', { level: 1, name: 'Contact' }) !== null;
+const onContact = () => screen.queryByRole('heading', { level: 1, name: "Let's talk." }) !== null;
 const onProjects = () => screen.queryByRole('heading', { level: 1, name: 'Projects' }) !== null;
 const canvas = () => document.querySelector<HTMLCanvasElement>('canvas[data-flood]');
 

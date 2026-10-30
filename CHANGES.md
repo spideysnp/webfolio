@@ -48,6 +48,14 @@ numbers) and `docs/superpowers/plans/` (one plan per stage).
   - bubbles ease apart instead of jumping.
 - `scripts/perf-check.mjs` measures it all; numbers are in `docs/notes/performance-rules.md`.
 
+### Plan 6: Contact (built from the v44 mockup)
+- **"Let's talk."** with letters rising in, the placeholder line about roles, and four glass link bars: Email, GitHub,
+  LinkedIn, and Résumé, which shows the "not uploaded yet" bubble (also read out to screen readers).
+- **"A little Aero soundtrack"**: a ring of 64 glowing spokes around a glossy orb that react to the music, bubbles rising
+  on strong beats, and a Play/Pause button for the soft synth loop made in the browser (placeholder until you pick a track).
+- The music stops when you leave Contact and pauses when you switch tabs; calm mode keeps the ring flat.
+- Phones: one column, and the soundtrack heading clears the top bar.
+
 ### Cleanup
 - Removed two project images nothing used (`futuristic_spaceship_command_center`, `nokia_morph_green_concept`).
 
@@ -74,15 +82,16 @@ numbers) and `docs/superpowers/plans/` (one plan per stage).
    answers: data pipelines, cloud warehouses, security monitoring, dashboards, automation).
 2. **Pipeline:** the WMP-style play bar with five buttons per `new-refs/pics/play-buttons.jpg`.
 3. **Say hi:** port from the mockup, without the "synced…" readout and the "move cursor" hint.
-4. **Projects:**
-   - moving aqua-lamp background with fish (`frutiger-aero-aqua-lamp*.jpg`);
-   - scroll left/right only;
-   - the 2000s TV screen-overlay effect;
-   - project view laid out per `main-layout-fruitger-aero-marked.jpg`.
-5. **Contact:** links plus a little Aero soundtrack (simple synth placeholder until a track is chosen).
-6. **HUD interaction:** make the HUD interactive (it is look-only now), and connect the v3 data source.
-7. **Fonts:** swap the stand-ins for the real Phenotype and Bicrode if licensed copies are bought.
-8. **Deploy:** when you decide to publish, push and let the GitHub Pages workflow run (currently on hold by your request).
+4. **Projects** (grid agreed 2026-10-30, project view still to discuss; mockup
+   `.superpowers/brainstorm/29142-1793394522/content/projects-grid-v2.html`):
+   - background: looping video of a real aquarium, like a live feed (free stock clip for now, your own video later);
+   - 12 tiles in 3 rows × 4 columns in front of the tank, wrapping endlessly left/right only, v44 glossy tiles;
+   - soft 2000s screen dots over each tile's picture only, kept while the tile grows and in the project view;
+   - v44 wall motion sideways: glide, shrink when fast, bob, lean, drift toward the mouse, 1 s spotlight;
+   - project view laid out per `main-layout-fruitger-aero-marked.jpg`: what it holds is still open.
+5. **HUD interaction:** make the HUD interactive (it is look-only now), and connect the v3 data source.
+6. **Fonts:** swap the stand-ins for the real Phenotype and Bicrode if licensed copies are bought.
+7. **Deploy:** when you decide to publish, push and let the GitHub Pages workflow run (currently on hold by your request).
 
 ### Leftover files you can delete yourself
 These are outside git, so deleting them can't be undone (the assistant was not allowed to). None are needed:

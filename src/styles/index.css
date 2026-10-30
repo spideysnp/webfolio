@@ -1907,8 +1907,16 @@ html.cur-off .cur-tag {
     bottom: 3vh;
     z-index: 3;
     text-align: center;
+    padding: 0 16px;
     color: #fff;
     font-size: 12px;
     opacity: 0.85;
+  }
+  /* phones: clear the top bar (v44 had no narrow rule) */
+  @media (max-width: 900px) {
+    .listen-head {
+      top: 14vh;
+      right: 8vw;
+    }
   }
 }
