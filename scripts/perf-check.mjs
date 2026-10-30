@@ -10,8 +10,7 @@
 // Options: --url <page> (default http://localhost:4173/webfolio/), --cpu <throttle rate>, --dpr <n> (default 2),
 // --runs <n> loads (default 3), --headed, --load-only, --shots <dir> (PNGs of the title). CHROME=<path> picks the browser.
 //
-// What it records (the budgets are in .superpowers/sdd/2026-10-26-hud/task-6-brief.md and
-// docs/notes/performance-rules.md):
+// What it records (the budgets and the latest numbers are in docs/notes/performance-rules.md):
 //   load    long tasks (PerformanceObserver 'longtask') in the first 5 s after navigation, no input;
 //   scroll  frame intervals while the mouse wheel scrolls Home top to bottom (dropped = over 25 ms);
 //   hud     script per frame with the booted HUD idle in view (rAF callbacks timed in the page);
