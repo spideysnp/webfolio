@@ -1,8 +1,13 @@
 /**
  * Sound effects. Each effect plays through its own GainNode at SFX_GAIN; the
  * page's master volume is never touched. The AudioContext is created lazily on
- * the first play, and every failure (no Web Audio, autoplay block, fetch or
+ * the first gesture or play, and every failure (no Web Audio, autoplay block, fetch or
  * decode error) is swallowed: calling a sound never throws.
+ *
+ * Creating the first AudioContext blocks the main thread for ~80 ms (the browser's audio
+ * start-up), so it never happens inside an input handler: it waits for the frame after the
+ * press (rAF, then a task), so the press's visible response paints first. Plays asked for
+ * before then wait in a small queue and start once the context exists.
  */
 
 export const SFX_GAIN = 0.15;
@@ -19,13 +24,63 @@ let lastPop = -1;
 let armed = false;
 const ARM_EVENTS = ['pointerdown', 'keydown'] as const;
 
-function audio(): AudioContext {
-  if (ctx) return ctx;
+/** At most this many plays wait for the context (the newest ones: a burst of pops keeps its last few). */
+const MAX_WAITING = 3;
+let waiting: ((ac: AudioContext) => void)[] = [];
+let creating = false;
+let cancelCreate: (() => void) | null = null;
+
+function makeContext(): AudioContext {
   const w = window as Window & { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor };
   const Ctor = w.AudioContext ?? w.webkitAudioContext;
   if (!Ctor) throw new Error('Web Audio unavailable');
-  ctx = new Ctor();
-  return ctx;
+  return new Ctor();
+}
+
+/** After the next frame has been drawn: rAF, then a task (no rAF: a task). Returns a cancel. */
+function afterNextFrame(fn: () => void): () => void {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  if (typeof requestAnimationFrame !== 'function') {
+    t = setTimeout(fn, 0);
+    return () => clearTimeout(t);
+  }
+  const id = requestAnimationFrame(() => {
+    t = setTimeout(fn, 0);
+  });
+  return () => {
+    cancelAnimationFrame(id);
+    clearTimeout(t);
+  };
+}
+
+/** Run `fn` with the context: now if it exists, else once it has been created after the next frame. */
+function withAudio(fn: (ac: AudioContext) => void): void {
+  if (ctx) {
+    fn(ctx);
+    return;
+  }
+  waiting.push(fn);
+  if (waiting.length > MAX_WAITING) waiting = waiting.slice(-MAX_WAITING);
+  if (creating) return;
+  creating = true;
+  cancelCreate = afterNextFrame(() => {
+    cancelCreate = null;
+    creating = false;
+    const queued = waiting;
+    waiting = [];
+    try {
+      ctx = makeContext();
+    } catch {
+      return; // no Web Audio: the waiting sounds stay silent
+    }
+    for (const f of queued) {
+      try {
+        f(ctx);
+      } catch {
+        // a failing play never stops the others
+      }
+    }
+  });
 }
 
 /** Fetch and decode `name` once; a failed load is evicted so a later play can retry. */
@@ -43,8 +98,7 @@ function load(ac: AudioContext, name: string): Promise<AudioBuffer> {
 
 /** Play `name`; with `maxDur` it is cut there after a linear fade of `fade` seconds. */
 export function sfxPlay(name: string, maxDur?: number, fade = 0.02): void {
-  try {
-    const ac = audio();
+  withAudio((ac) => {
     if (ac.state === 'suspended') ac.resume().catch(() => {});
     load(ac, name)
       .then((buf) => {
@@ -63,9 +117,7 @@ export function sfxPlay(name: string, maxDur?: number, fade = 0.02): void {
         }
       })
       .catch(() => {});
-  } catch {
-    // No Web Audio, or the browser refused: stay silent.
-  }
+  });
 }
 
 /** One of the three pops at random, never the same one twice in a row. */
@@ -82,19 +134,17 @@ export function popSfx(rand: () => number = Math.random): void {
 
 function onFirstGesture() {
   for (const type of ARM_EVENTS) window.removeEventListener(type, onFirstGesture, true);
-  try {
-    const ac = audio();
+  // after the press's first frame (still within the gesture's activation): resume and pre-load
+  withAudio((ac) => {
     ac.resume().catch(() => {});
     for (const name of [...POPS, TRANSITION_SOUND.name]) load(ac, name).catch(() => {});
-  } catch {
-    // No Web Audio: the sounds stay silent.
-  }
+  });
 }
 
 /**
  * Idempotent. On the first pointerdown or keydown (a user gesture, so the
- * browser allows audio) resume the context and pre-load every sound, so the
- * first real play has no fetch delay.
+ * browser allows audio) create and resume the context just after the next frame,
+ * and pre-load every sound, so the first real play has no fetch delay.
  */
 export function armSfx(): void {
   if (armed) return;
@@ -106,6 +156,10 @@ export function armSfx(): void {
 export function __resetForTests(): void {
   for (const type of ARM_EVENTS) window.removeEventListener(type, onFirstGesture, true);
   armed = false;
+  cancelCreate?.();
+  cancelCreate = null;
+  creating = false;
+  waiting = [];
   ctx = undefined;
   buffers.clear();
   lastPop = -1;

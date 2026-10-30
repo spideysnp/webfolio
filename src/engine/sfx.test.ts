@@ -51,9 +51,17 @@ function installFakeAudio(opts: { state?: AudioContextState; duration?: number }
   return { played, gains, sources, resume, decodeAudioData, fetchMock, constructions: () => constructed };
 }
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+/** Let the deferred context creation (a frame, then a task) and the fetch/decode promises run. */
+const flush = async () => {
+  for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
+};
 
-beforeEach(() => __resetForTests());
+beforeEach(() => {
+  __resetForTests();
+  // a frame is a task here, so tests can wait for the deferred context creation
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => cb(0), 0) as unknown as number);
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+});
 afterEach(() => {
   __resetForTests();
   vi.unstubAllGlobals();
@@ -205,10 +213,47 @@ describe('armSfx', () => {
     expect(audio.played).toEqual([POPS[0]]);
   });
 
-  it('does not throw without audio', () => {
+  it('does not throw without audio', async () => {
     vi.stubGlobal('AudioContext', undefined);
     vi.stubGlobal('webkitAudioContext', undefined);
     armSfx();
     expect(() => window.dispatchEvent(new Event('pointerdown'))).not.toThrow();
+    await flush();
+  });
+
+  it('never creates the context inside the gesture handler: only after the next frame', async () => {
+    const audio = installFakeAudio({ state: 'suspended' });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    armSfx();
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(audio.constructions()).toBe(0);
+    expect(frames).toHaveLength(1);
+    await flush();
+    expect(audio.constructions()).toBe(0); // still waiting for the frame
+    frames[0](16);
+    await flush();
+    expect(audio.constructions()).toBe(1);
+    expect(audio.resume).toHaveBeenCalledTimes(1);
+    expect(audio.fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('a pop asked for before the context exists plays once it is ready', async () => {
+    const audio = installFakeAudio();
+    armSfx();
+    // the bubble's own pointerdown pops in the same gesture as the arming one
+    window.dispatchEvent(new Event('pointerdown'));
+    popSfx(() => 0);
+    expect(audio.constructions()).toBe(0);
+    await flush();
+    expect(audio.constructions()).toBe(1);
+    expect(audio.played).toEqual([POPS[0]]);
+  });
+
+  it('keeps only the newest few plays waiting for the context', async () => {
+    const audio = installFakeAudio();
+    for (const n of [POPS[0], POPS[1], POPS[2], POPS[0], POPS[1]]) sfxPlay(n);
+    await flush();
+    expect(audio.played).toEqual([POPS[2], POPS[0], POPS[1]]);
   });
 });
