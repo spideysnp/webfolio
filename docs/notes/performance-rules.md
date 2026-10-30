@@ -89,10 +89,10 @@ headless Chrome for Testing 151 on an Apple M3, CPU not throttled. Repeat with `
 | Initial JS gzip (≤ before plan 5 + 10 kB) | 118.0 KiB at b29fc74 | 120.0 KiB (+2.0); HUD chunk 13.8 KiB, lazy |
 | Scroll Home top → bottom (≤ 5 % dropped, none > 50 ms) | 0.3 %; WebGL off one 250 ms frame | 0.3 %, max 33 ms (both) |
 | Idle HUD script per frame (≤ 4 ms) | 0.8 ms (3.4 ms main thread in all) | 0.8 ms (3.4–3.5 ms main thread) |
-| Title stirred, GPU (≤ 4 ms/frame) | ~0.1 ms own, 0.8 ms all frame script | ~0.1 ms own, 1.0 ms all |
-| Title stirred, WebGL off (≤ 8 ms/frame) | 19.9 ms median, 24.4 max (frames dropped) | 4.9 ms median, 5.6 p95, 8.3 max (all frame script) |
+| Title stirred, GPU (≤ 4 ms/frame) | ~0.1 ms own, 0.8 ms median of all frame script | ~0.1 ms own, 0.9–1.0 ms median of all frame script |
+| Title stirred, WebGL off (≤ 8 ms/frame) | 19.9 ms median, 24.4 max (frames dropped) | 4.9–5.6 ms median, 5.6–6.9 p95, 8.3–8.7 max over two runs (all frame script; the title's own ≈ 3.9–4.7 median) |
 | Pointer handlers (≤ 16 ms) | ≤ 0.2 ms | ≤ 0.2 ms |
-| First bubble press | 76–90 ms (first `new AudioContext()`) | unchanged (see below) |
+| First press (handler ≤ 16 ms) | 72–90 ms handler (first `new AudioContext()` inside it) | handler ≤ 1 ms; the context is created one frame later, a ~105 ms task once (see below) |
 
 What changed:
 - The CPU title's gap takes no trig per pixel, and a coarse shade fills its flow and gap on its own coarse grid.
@@ -102,11 +102,14 @@ What changed:
   idle page). A throw-away worker now creates it first (`glWarmup.ts`); the title's own context then takes ~3 ms.
 - A small CPU preview of the letters (a third of the size, stretched) stands in until the real bake lands.
 - The bubbles' film is painted when idle, on a `willReadFrequently` (CPU) canvas: a GPU canvas cost a blocking set-up.
+- The AudioContext is created after the first press's first frame, not inside its handler (plays wait in a queue of 3).
 
 Still open:
-- The first press anywhere creates the AudioContext (`engine/sfx.ts`), 72–90 ms in headless Chrome, so the first
-  bubble pop's handler is over budget once. Later presses are ~0 ms. A fix would create the context in a task after
-  the press's first frame, so the pop's first frame paints before the stall.
+- The first `new AudioContext()` blocks the main thread for ~80–105 ms (the browser's audio start-up, measured in headless
+  Chrome even with `sinkId: {type: 'none'}`). `engine/sfx.ts` no longer creates it inside the press: the arming listener and
+  any early pop queue up, and the context is made after the press's first frame (rAF, then a task). The press responds
+  at once, and that one task follows a frame later (a ~105 ms long animation frame, once per visit). It can't be removed on
+  the main thread, and creating it earlier (when idle) would put the same stall in the first seconds.
 - Event Timing shows pointerover/out at 56–72 ms to the next paint with handlers ≤ 0.2 ms and frames at 16.7 ms:
   that is headless Chrome's presentation latency, not page work. Check in a real browser before acting on it.
 - `--cpu 4` throttling did not stick reliably in this Chrome build (check `calibMs` in the output), so there are no
