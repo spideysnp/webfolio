@@ -959,7 +959,8 @@ html.cur-off .cur-tag {
       radial-gradient(ellipse 72% 48% at 52% 68%, rgba(40, 110, 210, 0.09), rgba(40, 110, 210, 0) 70%),
       radial-gradient(circle, rgba(255, 255, 255, 0) 0 46%, rgba(215, 240, 255, 0.1) 57%, rgba(255, 255, 255, 0.3) 64.5%, rgba(255, 255, 255, 0.9) 69.1%, rgba(170, 210, 255, 0.5) 70.1%, rgba(255, 255, 255, 0) 71%);
     will-change: transform;
-    contain: layout paint;
+    /* no `contain: paint` here: in Firefox it made every bubble's layer re-rasterise each frame as its
+       film turned (1 frame in 20 took 50 ms); without it Firefox holds 17 ms and Chrome is unchanged */
   }
   /* the hole that tears open is only added while it pops: a mask on every bubble every frame was the main lag */
   .rb.popping {
@@ -1340,6 +1341,8 @@ html.cur-off .cur-tag {
     flex: 1;
     min-width: 0;
     min-height: 0;
+    /* its own layer: a widget animating doesn't repaint the panel and the scene around it */
+    will-change: transform;
   }
   .hud-core,
   .hud-wave {
@@ -1673,6 +1676,20 @@ html.cur-off .cur-tag {
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .panel > .panel-glass {
     background: rgba(240, 248, 255, 0.92);
+  }
+}
+/* Firefox re-blurs every frosted panel whenever anything behind it moves, which held the HUD to
+   ~15 fps there: in Firefox the panels are frosted white without the live blur, and the scene
+   behind them stays still. Chrome and Safari keep the real glass and the drifting scene. */
+@supports (-moz-appearance: none) {
+  .panel > .panel-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(240, 248, 255, 0.8);
+  }
+  .hud-ribbon,
+  .hud-ring {
+    animation: none;
   }
 }
 
