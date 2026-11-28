@@ -47,7 +47,7 @@ function renderAt(path: string) {
 }
 
 const onHome = () => document.querySelector('section#hero') !== null;
-const onContact = () => screen.queryByRole('heading', { level: 1, name: 'Contact' }) !== null;
+const onContact = () => screen.queryByRole('heading', { level: 1, name: "Let's talk." }) !== null;
 const onProjects = () => screen.queryByRole('heading', { level: 1, name: 'Projects' }) !== null;
 const canvas = () => document.querySelector<HTMLCanvasElement>('canvas[data-flood]');
 
@@ -89,6 +89,16 @@ it('swaps the page only once the flood covers the screen', () => {
   frame(2131);
   expect(canvas()?.style.display).toBe('none');
   expect(onContact()).toBe(true);
+});
+
+it('flags the flood from its start to its end, so the old page can go quiet at once', () => {
+  renderAt('/');
+  expect(getShell().flooding).toBe(false);
+  go('/contact');
+  expect(getShell().flooding).toBe(true);
+  frame(1000);
+  frame(2131);
+  expect(getShell().flooding).toBe(false);
 });
 
 it('a second navigation during a flood ends on the last page, overlay cleared', () => {

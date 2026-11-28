@@ -63,7 +63,7 @@ function createFlood(initial: Location, show: (to: Location) => void) {
     run.stop();
     if (run.cv) run.cv.style.display = 'none';
     run = null;
-    setShell({ covered: false });
+    setShell({ covered: false, flooding: false });
   };
 
   const start = () => {
@@ -122,6 +122,7 @@ function createFlood(initial: Location, show: (to: Location) => void) {
       },
     });
     run = r;
+    setShell({ flooding: true });
   };
 
   return {

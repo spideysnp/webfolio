@@ -121,14 +121,21 @@ Last updated **2026-10-30**: Plans 1–5 are built and merged into local `main`.
 
 **Contact**
 - Links (email, GitHub, LinkedIn, résumé notice) + Aero audio visualizer (placeholder synth loop).
+- **Real build (Plan 6, `docs/superpowers/plans/2026-10-30-contact.md`):** `src/pages/Contact.tsx` (`#contactTop`, letter
+  rise 40 ms apart, link bars, `ResumeTip` portal pill, 2.6 s, `role="status"`) and `src/contact/Listen.tsx` (`#listen`,
+  registered with `layout` for the ↓ stop). The synth (`synth.ts`, v44 chords, 0.25 s steps, 0.3 s look-ahead on a 60 ms
+  timer, gain 0.18) plays through sfx.ts's one AudioContext (`withAudioContext`) into an analyser (fftSize 256, smoothing
+  0.82); the canvas draws in one frame task only while `#listen` is in view. Music stops on leaving Contact (unmount) and
+  pauses while the tab is hidden. Numbers in `vizModel.ts`. Narrow screens (≤ 900 px): one column; soundtrack head at 14vh.
 
 ## Next / open
 - Remaining plans, in order:
   - **About:** ML graphic with step anchors, per `new-refs/ml-graphic`.
   - **Pipeline:** 5-button play bar, per `new-refs/pics/play-buttons.jpg`.
   - **Say hi:** port without the readout or hint.
-  - **Projects:** aqua-lamp background with fish, left/right only, screen overlay, and the project view per the marked layout.
-  - **Contact:** soundtrack (synth placeholder).
+  - **Projects:** grid agreed with the owner on 2026-10-30 (see `CHANGES.md` item 4: aquarium video behind, 3 × 4 tiles
+    wrapping sideways only, soft screen dots on tile pictures, v44 wall motion sideways); the project view's contents are
+    still to discuss. Mockup v2: `.superpowers/brainstorm/29142-1793394522/content/projects-grid-v2.html`.
 
   Then: HUD interaction plus the v3 data source; the real fonts if bought; deploy when the owner says so.
 - The mockup (`scripts/preview.sh`, v44) is still the source for About, Pipeline, Say hi and Projects; keep it.
@@ -278,6 +285,7 @@ Last updated **2026-10-30**: Plans 1–5 are built and merged into local `main`.
 - Map fills are always "everything above a line" (`fillLine`), which is what lets the knob and the green move as one.
 
 ## Round log (newest first, one line each)
+- Plan 6 (build): Contact — Let's talk + link bars + résumé tip; soundtrack screen with visualizer and synth on the shared AudioContext. Projects grid decisions recorded.
 - 2026-10-30: Firefox follow-ups (bubbles no `contain`, HUD no live blur in Firefox, sharp CPU title, widgets idle once drawn, eased bubble bumps); unused images removed; `CHANGES.md` added; everything merged into local `main`. Firefox glitches marked fix-later.
 - Plan 5 (build): Systems HUD on Home — panels, glossy widgets, 6 s boot-up + idle motion, lazy chunk.
 - Plan 3 (build): cursor own-ground rule, nav-bar.jpg scrollbar, menu labels/fonts/no seam, one-piece page map — 190 tests.

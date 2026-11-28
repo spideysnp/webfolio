@@ -83,6 +83,9 @@ function withAudio(fn: (ac: AudioContext) => void): void {
   });
 }
 
+/** The one shared context for other audio (the Contact music): created the same deferred way, never twice. */
+export const withAudioContext: (fn: (ac: AudioContext) => void) => void = withAudio;
+
 /** Fetch and decode `name` once; a failed load is evicted so a later play can retry. */
 function load(ac: AudioContext, name: string): Promise<AudioBuffer> {
   let p = buffers.get(name);

@@ -1,4 +1,4 @@
-import { __resetForTests, armSfx, POPS, SFX_GAIN, TRANSITION_SOUND, popSfx, sfxPlay, soundUrl } from './sfx';
+import { __resetForTests, armSfx, POPS, SFX_GAIN, TRANSITION_SOUND, popSfx, sfxPlay, soundUrl, withAudioContext } from './sfx';
 
 /** A fake Web Audio graph that records what was played and how. */
 function installFakeAudio(opts: { state?: AudioContextState; duration?: number } = {}) {
@@ -255,5 +255,19 @@ describe('armSfx', () => {
     for (const n of [POPS[0], POPS[1], POPS[2], POPS[0], POPS[1]]) sfxPlay(n);
     await flush();
     expect(audio.played).toEqual([POPS[2], POPS[0], POPS[1]]);
+  });
+});
+
+describe('withAudioContext', () => {
+  it('hands out the same context the sounds use', async () => {
+    const audio = installFakeAudio();
+    const seen: AudioContext[] = [];
+    sfxPlay(POPS[0]);
+    withAudioContext((ac) => seen.push(ac));
+    await flush();
+    withAudioContext((ac) => seen.push(ac));
+    expect(audio.constructions()).toBe(1);
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toBe(seen[1]);
   });
 });
